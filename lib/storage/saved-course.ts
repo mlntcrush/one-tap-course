@@ -5,6 +5,7 @@ import {
   MINUTES_PER_DAY,
   STAY_STEP_MINUTES,
 } from '../course/rules'
+import type { CourseKind } from '../course/trip'
 import type { CourseEntry, CourseInput, PinMode, PlaceRef } from '../course/types'
 import { hasOverlap } from '../places/edit-input'
 
@@ -21,16 +22,37 @@ export function serializeCourseInput(input: CourseInput): string {
 
 /** 저장된 글자를 읽는다. 하나라도 맞지 않으면 null이다. */
 export function parseCourseInput(raw: string | null): CourseInput | null {
+  return readInput(readSaved(raw))
+}
+
+/** 확정한 코스. 순서는 저장하지 않고, 다시 열 때 같은 규칙으로 계산한다(PRD 6.2절, 7.1절). */
+export type ConfirmedCourse = { kind: CourseKind; input: CourseInput }
+
+export function serializeConfirmed({ kind, input }: ConfirmedCourse): string {
+  return JSON.stringify({ version: SAVED_COURSE_VERSION, kind, input: pickInput(input) })
+}
+
+export function parseConfirmed(raw: string | null): ConfirmedCourse | null {
+  const saved = readSaved(raw)
+  const input = readInput(saved)
+  const kind = KINDS.find((k) => k === saved?.kind)
+  return kind && input && input.entries.length > 0 ? { kind, input } : null
+}
+
+function readSaved(raw: string | null): Record<string, unknown> | null {
   if (raw === null) return null
   try {
     const saved: unknown = JSON.parse(raw)
-    if (!isRecord(saved) || saved.version !== SAVED_COURSE_VERSION) return null
-    if (!isCourseInput(saved.input)) return null
-    const input = pickInput(saved.input)
-    return hasOverlap(input) ? null : input
+    return isRecord(saved) && saved.version === SAVED_COURSE_VERSION ? saved : null
   } catch {
     return null
   }
+}
+
+function readInput(saved: Record<string, unknown> | null): CourseInput | null {
+  if (!saved || !isCourseInput(saved.input)) return null
+  const input = pickInput(saved.input)
+  return hasOverlap(input) ? null : input
 }
 
 function pickInput({ origin, destination, departure, entries }: CourseInput): CourseInput {
@@ -56,6 +78,7 @@ function pickRef(ref: PlaceRef): PlaceRef {
 }
 
 const PINS: PinMode[] = ['none', 'first', 'last']
+const KINDS: CourseKind[] = ['fast', 'less-walk', 'mine']
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null
 const isText = (v: unknown) => typeof v === 'string' && v.trim() !== ''

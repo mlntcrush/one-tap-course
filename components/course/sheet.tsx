@@ -53,7 +53,7 @@ export function Sheet({
             <XIcon className="size-5" aria-hidden="true" />
           </DrawerClose>
         </DrawerHeader>
-        <div className={cn('min-h-0 flex-1 overflow-y-auto px-4 pt-3 pb-4', bodyClassName)}>
+        <div data-sheet-body className={cn('min-h-0 flex-1 overflow-y-auto px-4 pt-3 pb-4', bodyClassName)}>
           {children}
         </div>
         {footer ? (

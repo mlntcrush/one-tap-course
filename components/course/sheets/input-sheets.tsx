@@ -187,7 +187,7 @@ export function ChoiceOption({
 
 /* A-3 */
 const HOURS = Array.from({ length: 24 }, (_, i) => i)
-const MINUTES = Array.from({ length: 12 }, (_, i) => i * 5)
+const FIVE_MINUTES = Array.from({ length: 12 }, (_, i) => i * 5)
 
 const DEFAULT_SET_MINUTE = 13 * 60
 
@@ -198,6 +198,11 @@ export function DepartureSheet() {
   const minuteOfDay = draft.mode === 'set' ? draft.minuteOfDay : DEFAULT_SET_MINUTE
   const hour = Math.floor(minuteOfDay / 60)
   const minute = minuteOfDay % 60
+  // 확정하면서 고정된 시각은 5분 단위가 아닐 수 있다. PRD CF-3.
+  const { departure } = state.input
+  const minutes = [
+    ...new Set([...FIVE_MINUTES, ...(departure.mode === 'set' ? [departure.minuteOfDay % 60] : [])]),
+  ].sort((a, b) => a - b)
   const setTime = (h: number, m: number) => setDraft({ mode: 'set', minuteOfDay: h * 60 + m })
 
   const selectClass =
@@ -257,7 +262,7 @@ export function DepartureSheet() {
                 value={minute}
                 onChange={(e) => setTime(hour, Number(e.target.value))}
               >
-                {MINUTES.map((m) => (
+                {minutes.map((m) => (
                   <option key={m} value={m}>
                     {String(m).padStart(2, '0')}분
                   </option>

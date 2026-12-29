@@ -2,7 +2,13 @@ import { describe, expect, test } from 'vitest'
 import type { CourseInput } from '../course/types'
 import { INITIAL_INPUT } from '../places/edit-input'
 import { SEOUL_STATION_PLACE_ID } from '../places/default-origin'
-import { parseCourseInput, SAVED_COURSE_VERSION, serializeCourseInput } from './saved-course'
+import {
+  parseConfirmed,
+  parseCourseInput,
+  SAVED_COURSE_VERSION,
+  serializeConfirmed,
+  serializeCourseInput,
+} from './saved-course'
 
 const ref = (placeId: string) => ({ kind: 'kakao', placeId, query: `검색어${placeId}` }) as const
 const entry = (placeId: string, over = {}) => ({
@@ -90,5 +96,31 @@ describe('맞지 않으면 버린다', () => {
     ['기본 출발지인 서울역과', { origin: { kind: 'default-origin' }, entries: [entry(SEOUL_STATION_PLACE_ID!)] }],
   ])('겹치는 장소: %s', (_name, over) => {
     expect(parseWith(over)).toBeNull()
+  })
+})
+
+describe('확정한 코스', () => {
+  test.each(['fast', 'less-walk', 'mine'] as const)('%s: 저장한 그대로 돌아온다', (kind) => {
+    expect(parseConfirmed(serializeConfirmed({ kind, input }))).toEqual({ kind, input })
+  })
+
+  test('종류와 입력만 저장한다. 순서나 카카오 정보가 섞여도 빠진다', () => {
+    const dirty = { kind: 'mine' as const, input: { ...input, name: '비밀이름' }, order: [1, 0] }
+    expect(serializeConfirmed(dirty)).toBe(serializeConfirmed({ kind: 'mine', input }))
+  })
+
+  test.each([
+    ['없는 종류', { version: SAVED_COURSE_VERSION, kind: 'night', input }],
+    ['종류 없음', { version: SAVED_COURSE_VERSION, input }],
+    ['다른 버전', { version: 0, kind: 'fast', input }],
+    ['잘못된 입력', { version: SAVED_COURSE_VERSION, kind: 'fast', input: { ...input, entries: null } }],
+    ['장소 없음', { version: SAVED_COURSE_VERSION, kind: 'fast', input: { ...input, entries: [] } }],
+  ])('%s: 읽지 않는다', (_label, saved) => {
+    expect(parseConfirmed(JSON.stringify(saved))).toBeNull()
+  })
+
+  test('없거나 깨졌으면 null이다', () => {
+    expect(parseConfirmed(null)).toBeNull()
+    expect(parseConfirmed('{깨짐')).toBeNull()
   })
 })

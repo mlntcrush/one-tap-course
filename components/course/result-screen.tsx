@@ -1,27 +1,34 @@
 'use client'
 
-import { ArrowUpDownIcon, ChevronLeftIcon, RotateCcwIcon } from 'lucide-react'
+import { ArrowUpDownIcon, ChevronLeftIcon, PencilIcon, RotateCcwIcon } from 'lucide-react'
 import { useApp } from './app-state'
 import { btn } from './bits'
 import { RouteMap } from './route-map'
 import { Timeline } from './timeline'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { clockTime, dayLabel, formatDuration } from '@/lib/course/format'
+import { extraTimeText, movableRange } from '@/lib/course/reorder'
 import { COURSE_LABEL, type Course, type CourseKind } from '@/lib/course/trip'
+import { cn } from '@/lib/utils'
 
 export function ResultScreen() {
-  const { state, patch, courses } = useApp()
+  const { state, patch, courses, backToInput } = useApp()
   const active = courses.find((c) => c.kind === state.activeCourse) ?? courses[0]
   if (!active) return null
+
+  if (state.confirmed) {
+    return (
+      <main className="flex flex-col gap-5 pt-6 pb-24">
+        <h1 className="px-4 text-2xl font-bold tracking-tight">확정한 코스</h1>
+        <CourseView course={active} />
+      </main>
+    )
+  }
 
   return (
     <main className="flex flex-col gap-5 pt-2 pb-24">
       <div className="px-2">
-        <button
-          type="button"
-          className={btn.ghost}
-          onClick={() => patch({ screen: 'input', sheet: null })}
-        >
+        <button type="button" className={btn.ghost} onClick={backToInput}>
           <ChevronLeftIcon className="size-5" aria-hidden="true" />
           입력으로
         </button>
@@ -63,7 +70,7 @@ export function ResultScreen() {
 }
 
 function CourseView({ course }: { course: Course }) {
-  const { openSheet } = useApp()
+  const { state, courses, openSheet } = useApp()
   const { stops, schedule } = course
 
   return (
@@ -78,6 +85,11 @@ function CourseView({ course }: { course: Course }) {
           <BigTime minutes={schedule.arriveAt} className="text-primary" />
           <span className="text-base font-semibold">도착</span>
         </p>
+        {course.kind === 'mine' ? (
+          <p className="-mt-2 text-sm font-medium text-muted-foreground">
+            {extraTimeText(course, courses[0])}
+          </p>
+        ) : null}
         <dl className="grid grid-cols-3 divide-x divide-border border-y border-border py-3">
           <Stat label="예상 이동 시간" value={formatDuration(schedule.moveMinutes)} />
           <Stat label="예상 도보 시간" value={formatDuration(schedule.walkMinutes)} />
@@ -99,20 +111,71 @@ function CourseView({ course }: { course: Course }) {
         />
       </section>
 
-      {/* 4단계와 5단계에서 켠다 */}
-      <section aria-label="코스 메뉴" className="flex flex-col gap-2 px-4">
-        <button type="button" className={btn.outline} disabled>
-          <ArrowUpDownIcon className="size-5 shrink-0" aria-hidden="true" />
-          순서 바꾸기
-          <span className="ml-auto text-sm font-medium">준비 중</span>
-        </button>
-        <button type="button" className={btn.outline} disabled>
-          <RotateCcwIcon className="size-5 shrink-0" aria-hidden="true" />
-          남은 곳 다시 짜기
-          <span className="ml-auto text-sm font-medium">준비 중</span>
-        </button>
-      </section>
+      {state.confirmed ? <ConfirmedMenu /> : <DraftMenu course={course} />}
     </div>
+  )
+}
+
+const toTop = () => window.scrollTo({ top: 0 })
+
+/** 확정하기 전 */
+function DraftMenu({ course }: { course: Course }) {
+  const { state, openSheet, confirmCourse } = useApp()
+  const { start, end } = movableRange(state.trip?.places ?? [])
+  return (
+    <section aria-label="코스 메뉴" className="flex flex-col gap-2 px-4">
+      <button
+        type="button"
+        className={btn.outline}
+        disabled={end - start <= 1}
+        onClick={() => openSheet({ type: 'reorder', kind: course.kind })}
+      >
+        <ArrowUpDownIcon className="size-5 shrink-0" aria-hidden="true" />
+        순서 바꾸기
+      </button>
+      {course.kind === 'mine' ? (
+        <p id="mine-notice" className="pt-2 text-sm leading-relaxed text-muted-foreground">
+          내 순서는 저장되지 않아요. 확정한 뒤 새로고침하면 확정하기 전 화면으로 돌아가요
+        </p>
+      ) : null}
+      <button
+        type="button"
+        className={cn(btn.primary, 'min-h-14 text-lg font-bold')}
+        aria-describedby={course.kind === 'mine' ? 'mine-notice' : undefined}
+        onClick={() => {
+          confirmCourse(course.kind)
+          toTop()
+        }}
+      >
+        이 코스로 확정
+      </button>
+    </section>
+  )
+}
+
+/** 확정한 뒤, 여행 중에 쓴다 */
+function ConfirmedMenu() {
+  const { reopenCourse } = useApp()
+  return (
+    <section aria-label="코스 메뉴" className="flex flex-col gap-2 px-4">
+      {/* 5단계에서 켠다 */}
+      <button type="button" className={btn.outline} disabled>
+        <RotateCcwIcon className="size-5 shrink-0" aria-hidden="true" />
+        남은 곳 다시 짜기
+        <span className="ml-auto text-sm font-medium">준비 중</span>
+      </button>
+      <button
+        type="button"
+        className={btn.outline}
+        onClick={() => {
+          reopenCourse()
+          toTop()
+        }}
+      >
+        <PencilIcon className="size-5 shrink-0" aria-hidden="true" />
+        다시 고치기
+      </button>
+    </section>
   )
 }
 

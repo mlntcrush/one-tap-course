@@ -1,8 +1,9 @@
 'use client'
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import { planCourses, type Course, type CourseKind, type Trip } from '@/lib/course/trip'
-import type { CourseInput } from '@/lib/course/types'
+import { clockTime } from '@/lib/course/format'
+import { courseOf, planCourses, type Course, type CourseKind, type Trip } from '@/lib/course/trip'
+import type { CourseInput, VisitOrder } from '@/lib/course/types'
 import { buildTrip, minuteOfDay } from '@/lib/places/build-trip'
 import {
   INITIAL_INPUT,
@@ -13,8 +14,10 @@ import {
   type KakaoRef,
   type PickTarget,
 } from '@/lib/places/edit-input'
+import { findPlanBlocker } from '@/lib/places/plan-blocker'
 import { kakaoRefs, resolvePlaces, type PlaceStatuses } from '@/lib/places/resolve'
 import type { FoundPlace, PlaceSearch } from '@/lib/places/search'
+import { clearConfirmed, loadConfirmed, saveConfirmed } from '@/lib/storage/confirmed'
 import { loadDraft, saveDraft } from '@/lib/storage/draft'
 
 export type Sheet =
@@ -25,14 +28,15 @@ export type Sheet =
   | { type: 'ai-result'; variant: 'default' | 'ambiguous' | 'empty' }
   | { type: 'ai-unavailable' }
   | { type: 'segment'; kind: CourseKind; legIndex: number }
-  | { type: 'reorder' }
+  | { type: 'reorder'; kind: CourseKind }
   | { type: 'visited' }
   | { type: 'no-location' }
 
 export type SheetType = Sheet['type']
 
 export type AppState = {
-  screen: 'input' | 'result'
+  /** `restoring`은 확정한 코스의 장소를 다시 찾는 동안이다. */
+  screen: 'input' | 'restoring' | 'result'
   /** 사용자가 넣은 내용. 브라우저에 저장한다. */
   input: CourseInput
   /** 카카오에서 받은 정보와 찾은 상태. 장소 ID로 찾는다. 저장하지 않는다. */
@@ -43,6 +47,10 @@ export type AppState = {
   /** "코스 짜기"를 누른 순간의 장소와 출발 시각. 카카오 정보가 있어 저장하지 않는다. */
   trip: Trip | null
   activeCourse: CourseKind
+  /** "내 순서". 저장하지 않는다(PRD 7.1절). */
+  mineOrder: VisitOrder | null
+  /** 확정했는지. 확정하면 `activeCourse` 하나만 보여준다. */
+  confirmed: boolean
   sheet: Sheet | null
   toast: { message: string; key: number } | null
 }
@@ -55,6 +63,8 @@ const INITIAL_STATE: AppState = {
   pasteText: '',
   trip: null,
   activeCourse: 'fast',
+  mineOrder: null,
+  confirmed: false,
   sheet: null,
   toast: null,
 }
@@ -74,6 +84,10 @@ type AppContextValue = {
   updateSettings: (placeId: string, settings: EntrySettings) => void
   retryUnavailable: () => void
   planCourse: () => void
+  backToInput: () => void
+  saveMyOrder: (order: VisitOrder) => void
+  confirmCourse: (kind: CourseKind) => void
+  reopenCourse: () => void
 }
 
 const AppContext = createContext<AppContextValue | null>(null)
@@ -113,10 +127,33 @@ export function AppProvider({ search, children }: { search: PlaceSearch; childre
   useEffect(() => {
     if (restoreStarted.current) return
     restoreStarted.current = true
-    const input = loadDraft() ?? INITIAL_INPUT
-    patch({ input, restored: true })
+    const confirmed = loadConfirmed()
+    const input = confirmed?.input ?? loadDraft() ?? INITIAL_INPUT
+    patch({
+      input,
+      restored: true,
+      ...(confirmed ? { screen: 'restoring', activeCourse: confirmed.kind } : {}),
+    })
     checkPlaces(kakaoRefs(input))
   }, [patch, checkPlaces])
+
+  // 확정한 코스의 장소를 모두 다시 찾으면 결과를 열고, 찾지 못한 곳이 있으면 입력 화면에서 고치게 한다
+  const restoreBlocker =
+    state.screen === 'restoring' ? findPlanBlocker(state.input, state.places) : 'checking'
+  useEffect(() => {
+    if (restoreBlocker === 'checking' || restoreBlocker === 'unavailable') return
+    if (restoreBlocker !== null) {
+      clearConfirmed()
+      patch({ screen: 'input' })
+      return
+    }
+    patch((s) => {
+      const trip = buildTrip(s.input, s.places, minuteOfDay(new Date()))
+      // "내 순서"는 저장하지 않으므로 확정하기 전으로 돌아간다. PRD CF-4.
+      const isMine = s.activeCourse === 'mine'
+      return { screen: 'result', trip, confirmed: !isMine, activeCourse: isMine ? 'fast' : s.activeCourse }
+    })
+  }, [restoreBlocker, patch])
 
   useEffect(() => {
     if (state.restored) saveDraft(state.input)
@@ -151,16 +188,51 @@ export function AppProvider({ search, children }: { search: PlaceSearch; childre
     [patch],
   )
 
-  const planCourse = useCallback(
-    () =>
-      patch((s) => {
-        const trip = buildTrip(s.input, s.places, minuteOfDay(new Date()))
-        return trip ? { screen: 'result', trip, activeCourse: 'fast', sheet: null } : {}
-      }),
+  const planCourse = useCallback(() => {
+    clearConfirmed()
+    patch((s) => {
+      const trip = buildTrip(s.input, s.places, minuteOfDay(new Date()))
+      return trip
+        ? { screen: 'result', trip, activeCourse: 'fast', mineOrder: null, confirmed: false, sheet: null }
+        : {}
+    })
+  }, [patch])
+
+  const backToInput = useCallback(() => {
+    clearConfirmed()
+    patch({ screen: 'input', mineOrder: null, sheet: null })
+  }, [patch])
+
+  const saveMyOrder = useCallback(
+    (mineOrder: VisitOrder) => patch({ mineOrder, activeCourse: 'mine', sheet: null }),
     [patch],
   )
 
-  const courses = useMemo(() => (state.trip ? planCourses(state.trip) : []), [state.trip])
+  const confirmCourse = useCallback(
+    (kind: CourseKind) => {
+      const { trip, input } = state
+      if (!trip) return
+      const isNow = input.departure.mode === 'now'
+      const departAt = isNow ? minuteOfDay(new Date()) : trip.departAt
+      const fixed: CourseInput = { ...input, departure: { mode: 'set', minuteOfDay: departAt } }
+      saveConfirmed({ kind, input: fixed })
+      patch({ input: fixed, trip: { ...trip, departAt }, activeCourse: kind, confirmed: true, sheet: null })
+      // "20분으로"라고 읽으므로 늘 "으로"를 붙인다
+      if (isNow) showToast(`출발 시각을 ${clockTime(departAt)}으로 고정했어요`)
+    },
+    [state, patch, showToast],
+  )
+
+  const reopenCourse = useCallback(() => {
+    clearConfirmed()
+    patch({ confirmed: false, sheet: null })
+  }, [patch])
+
+  const { trip, mineOrder } = state
+  const courses = useMemo(() => {
+    if (!trip) return []
+    return [...planCourses(trip), ...(mineOrder ? [courseOf(trip, 'mine', mineOrder)] : [])]
+  }, [trip, mineOrder])
 
   const value = useMemo<AppContextValue>(
     () => ({
@@ -176,6 +248,10 @@ export function AppProvider({ search, children }: { search: PlaceSearch; childre
       updateSettings,
       retryUnavailable,
       planCourse,
+      backToInput,
+      saveMyOrder,
+      confirmCourse,
+      reopenCourse,
     }),
     [
       state,
@@ -190,6 +266,10 @@ export function AppProvider({ search, children }: { search: PlaceSearch; childre
       updateSettings,
       retryUnavailable,
       planCourse,
+      backToInput,
+      saveMyOrder,
+      confirmCourse,
+      reopenCourse,
     ],
   )
 

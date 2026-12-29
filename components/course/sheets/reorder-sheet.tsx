@@ -3,50 +3,69 @@
 import { useRef, useState } from 'react'
 import { GripVerticalIcon } from 'lucide-react'
 import { useApp, useDraft, useSheet } from '../app-state'
-import { btn, PinBadge } from '../bits'
+import { btn, PinBadge, StopDot } from '../bits'
 import { Sheet } from '../sheet'
-import { COURSES, formatDuration, REORDER_START } from '@/lib/mock-data'
+import { formatDuration, fullTime } from '@/lib/course/format'
+import { extraTimeText, isSameOrder, movableRange, moveVisit } from '@/lib/course/reorder'
+import { courseOf, type CourseStop } from '@/lib/course/trip'
+import type { VisitOrder } from '@/lib/course/types'
 import { cn } from '@/lib/utils'
 
-type Item = (typeof REORDER_START)[number]
+/** 끄는 손가락이 목록의 위아래 끝에 이만큼 가까우면 목록을 넘긴다. */
+const SCROLL_EDGE_PX = 48
+const SCROLL_STEP_PX = 12
 
+/* B-2 */
 export function ReorderSheet() {
-  const { open, close } = useSheet('reorder')
-  const { patch } = useApp()
-  const [items, setItems] = useDraft<Item[]>(open, () => REORDER_START)
-  const [moved, setMoved] = useDraft(open, () => false)
-  const [drag, setDrag] = useState<{ id: string; target: number } | null>(null)
+  const { open, sheet, close } = useSheet('reorder')
+  const { state, courses, saveMyOrder } = useApp()
+  const { trip } = state
+  const opened = courses.find((c) => c.kind === sheet?.kind)?.schedule.order ?? []
+  const [startOrder] = useDraft<VisitOrder>(open, () => opened)
+  const [order, setOrder] = useDraft<VisitOrder>(open, () => opened)
+  /** 끄는 장소의 자리와, 놓으면 들어갈 틈. 틈 n은 n번째 장소의 바로 앞이다. */
+  const [drag, setDrag] = useState<{ from: number; gap: number } | null>(null)
   const [announce, setAnnounce] = useState('')
-  const rowRefs = useRef<Map<string, HTMLLIElement>>(new Map())
+  const rows = useRef<(HTMLLIElement | null)[]>([])
 
-  const movable = items.filter((i) => i.pin === 'none')
-  const pinned = items.filter((i) => i.pin !== 'none')
-  const mine = COURSES.mine
+  if (!trip || order.length === 0) return null
 
-  const commit = (from: number, to: number) => {
-    if (from === to) return
-    const next = [...movable]
-    const [it] = next.splice(from, 1)
-    next.splice(to, 0, it)
-    setItems([...next, ...pinned])
-    setMoved(true)
-    setAnnounce(`${it.name}을(를) ${to + 1}번째로 옮겼어요`)
+  const course = courseOf(trip, 'mine', order)
+  const visits = course.stops.slice(1, -1)
+  const origin = course.stops[0]
+  const destination = course.stops[course.stops.length - 1]
+  const { start, end } = movableRange(trip.places)
+  const changed = !isSameOrder(order, startOrder)
+
+  const move = (from: number, to: number) => {
+    const next = moveVisit(trip.places, order, from, to)
+    if (isSameOrder(next, order)) return
+    setOrder(next)
+    const moved = courseOf(trip, 'mine', next)
+    setAnnounce(
+      `${visits[from].place.name}, ${next.indexOf(order[from]) + 1}번째. ${fullTime(moved.schedule.arriveAt)} 도착`,
+    )
   }
 
-  const targetFromY = (y: number) => {
-    let t = 0
-    movable.forEach((it, idx) => {
-      const el = rowRefs.current.get(it.id)
-      if (!el) return
-      const r = el.getBoundingClientRect()
-      if (y > r.top + r.height / 2) t = idx + 1
-    })
-    return t
+  const gapAt = (y: number) => {
+    let gap = start
+    for (let i = start; i < end; i++) {
+      const box = rows.current[i]?.getBoundingClientRect()
+      if (box && y > box.top + box.height / 2) gap = i + 1
+    }
+    return gap
   }
 
-  const fromIndex = drag ? movable.findIndex((i) => i.id === drag.id) : -1
-  // insertion slot index in [0, movable.length]; render line before row at that slot
-  const showLineAt = drag && drag.target !== fromIndex && drag.target !== fromIndex + 1 ? drag.target : -1
+  const scrollNearEdge = (handle: HTMLElement, y: number) => {
+    const list = handle.closest<HTMLElement>('[data-sheet-body]')
+    if (!list) return
+    const { top, bottom } = list.getBoundingClientRect()
+    if (y < top + SCROLL_EDGE_PX) list.scrollBy({ top: -SCROLL_STEP_PX })
+    else if (y > bottom - SCROLL_EDGE_PX) list.scrollBy({ top: SCROLL_STEP_PX })
+  }
+
+  // 제자리의 앞뒤 틈에 놓으면 바뀌는 것이 없으므로 선을 보여주지 않는다
+  const lineAt = drag && drag.gap !== drag.from && drag.gap !== drag.from + 1 ? drag.gap : null
 
   return (
     <Sheet
@@ -56,20 +75,15 @@ export function ReorderSheet() {
       description="손잡이를 끌어 순서를 바꿔 주세요"
       footer={
         <>
-          <button
-            type="button"
-            className={cn(btn.outline, 'flex-1')}
-            onClick={() => {
-              setItems(REORDER_START)
-              setMoved(false)
-            }}
-          >
-            처음 순서로
-          </button>
+          {changed ? (
+            <button type="button" className={cn(btn.outline, 'flex-1')} onClick={() => setOrder(startOrder)}>
+              처음 순서로
+            </button>
+          ) : null}
           <button
             type="button"
             className={cn(btn.primary, 'flex-1')}
-            onClick={() => patch({ sheet: null })}
+            onClick={() => (changed ? saveMyOrder(order) : close())}
           >
             완료
           </button>
@@ -77,95 +91,108 @@ export function ReorderSheet() {
       }
     >
       <div className="flex flex-col gap-4">
-        <ol className="flex flex-col" aria-label="방문 순서">
-          {movable.map((it, idx) => (
-            <li
-              key={it.id}
-              ref={(el) => {
-                if (el) rowRefs.current.set(it.id, el)
-                else rowRefs.current.delete(it.id)
-              }}
-              className="relative"
-            >
-              {showLineAt === idx ? <DropLine position="top" /> : null}
-              <div
-                className={cn(
-                  'flex min-h-14 items-center gap-3 border-b border-border bg-background pl-1',
-                  drag?.id === it.id && 'rounded-xl border-2 border-dashed border-primary bg-primary-soft',
-                )}
-              >
-                <span
-                  aria-hidden="true"
-                  className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-bold text-primary-foreground tabular-nums"
+        <div className="flex flex-col gap-1 rounded-xl bg-muted px-4 py-3">
+          <p className="text-base font-bold tabular-nums">
+            이동 {formatDuration(course.schedule.moveMinutes)}, {fullTime(course.schedule.arriveAt)} 도착 (예상)
+          </p>
+          {changed ? (
+            <p className="text-sm text-muted-foreground">{extraTimeText(course, courses[0])}</p>
+          ) : null}
+        </div>
+
+        <div className="flex flex-col">
+          <EndRow stop={origin} />
+          <ol className="flex flex-col" aria-label="방문 순서">
+            {visits.map((stop, i) => {
+              const movable = i >= start && i < end
+              return (
+                <li
+                  key={order[i]}
+                  ref={(el) => {
+                    rows.current[i] = el
+                  }}
+                  className="relative"
                 >
-                  {idx + 1}
-                </span>
-                <span className="min-w-0 flex-1 text-base font-semibold">{it.name}</span>
-                <button
-                  type="button"
-                  aria-label={`${it.name} 옮기기. 위아래 화살표 키로 옮길 수 있어요`}
-                  className="flex size-12 shrink-0 cursor-grab touch-none items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none active:cursor-grabbing"
-                  onPointerDown={(e) => {
-                    e.currentTarget.setPointerCapture(e.pointerId)
-                    setDrag({ id: it.id, target: idx })
-                  }}
-                  onPointerMove={(e) => {
-                    if (drag?.id !== it.id) return
-                    const t = targetFromY(e.clientY)
-                    if (t !== drag.target) setDrag({ id: it.id, target: t })
-                  }}
-                  onPointerUp={() => {
-                    if (!drag) return
-                    const to = drag.target > idx ? drag.target - 1 : drag.target
-                    commit(idx, to)
-                    setDrag(null)
-                  }}
-                  onPointerCancel={() => setDrag(null)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'ArrowUp' && idx > 0) {
-                      e.preventDefault()
-                      commit(idx, idx - 1)
-                    } else if (e.key === 'ArrowDown' && idx < movable.length - 1) {
-                      e.preventDefault()
-                      commit(idx, idx + 1)
-                    }
-                  }}
-                >
-                  <GripVerticalIcon className="size-5" aria-hidden="true" />
-                </button>
-              </div>
-              {showLineAt === movable.length && idx === movable.length - 1 ? (
-                <DropLine position="bottom" />
-              ) : null}
-            </li>
-          ))}
-          {pinned.map((it, i) => (
-            <li key={it.id} className="flex min-h-14 items-center gap-3 border-b border-border pl-1">
-              <span
-                aria-hidden="true"
-                className="flex size-7 shrink-0 items-center justify-center rounded-full border-[3px] border-primary bg-background text-sm font-bold text-primary tabular-nums"
-              >
-                {movable.length + i + 1}
-              </span>
-              <span className="min-w-0 flex-1 text-base font-semibold text-muted-foreground">{it.name}</span>
-              <PinBadge pin={it.pin} className="mr-2" />
-            </li>
-          ))}
-        </ol>
+                  {lineAt === i ? <DropLine position="top" /> : null}
+                  <div
+                    className={cn(
+                      'flex min-h-14 items-center gap-3 border-b border-border bg-background pl-1',
+                      drag?.from === i && 'rounded-xl border-2 border-dashed border-primary bg-primary-soft',
+                    )}
+                  >
+                    <StopDot kind="place" label={stop.mark} />
+                    <span className="flex min-w-0 flex-1 flex-col py-1.5">
+                      <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <span
+                          className={cn(
+                            'text-base font-semibold break-keep wrap-anywhere',
+                            !movable && 'text-muted-foreground',
+                          )}
+                        >
+                          {stop.place.name}
+                        </span>
+                        <PinBadge pin={stop.pin} />
+                      </span>
+                      <span className="text-sm text-muted-foreground tabular-nums">
+                        {fullTime(stop.arriveAt)} - {fullTime(stop.leaveAt)}
+                      </span>
+                    </span>
+                    {movable ? (
+                      <button
+                        type="button"
+                        data-base-ui-swipe-ignore=""
+                        aria-label={`${stop.place.name} 옮기기. 위아래 화살표 키로 옮길 수 있어요`}
+                        className="flex size-12 shrink-0 cursor-grab touch-none items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none active:cursor-grabbing"
+                        onPointerDown={(e) => {
+                          e.currentTarget.setPointerCapture(e.pointerId)
+                          setDrag({ from: i, gap: i })
+                        }}
+                        onPointerMove={(e) => {
+                          if (drag?.from !== i) return
+                          scrollNearEdge(e.currentTarget, e.clientY)
+                          const gap = gapAt(e.clientY)
+                          if (gap !== drag.gap) setDrag({ from: i, gap })
+                        }}
+                        onPointerUp={() => {
+                          if (drag) move(i, drag.gap > i ? drag.gap - 1 : drag.gap)
+                          setDrag(null)
+                        }}
+                        onPointerCancel={() => setDrag(null)}
+                        onKeyDown={(e) => {
+                          if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return
+                          e.preventDefault()
+                          move(i, e.key === 'ArrowUp' ? i - 1 : i + 1)
+                        }}
+                      >
+                        <GripVerticalIcon className="size-5" aria-hidden="true" />
+                      </button>
+                    ) : (
+                      <span className="sr-only">옮길 수 없음</span>
+                    )}
+                  </div>
+                  {lineAt === end && i === end - 1 ? <DropLine position="bottom" /> : null}
+                </li>
+              )
+            })}
+          </ol>
+          <EndRow stop={destination} />
+        </div>
         <p className="sr-only" aria-live="assertive">
           {announce}
         </p>
-
-        {moved ? (
-          <div aria-live="polite" className="flex flex-col gap-1 rounded-xl bg-muted px-4 py-3">
-            <p className="text-base font-bold tabular-nums">
-              {mine.end} 도착 · 예상 이동 {formatDuration(mine.moveMinutes)}
-            </p>
-            <p className="text-sm text-muted-foreground">{mine.note}</p>
-          </div>
-        ) : null}
       </div>
     </Sheet>
+  )
+}
+
+/** 출발지와 목적지. 옮길 수 없다. */
+function EndRow({ stop }: { stop: CourseStop }) {
+  return (
+    <p className="flex min-h-11 items-center gap-3 border-b border-border pl-1 text-base font-semibold text-muted-foreground last:border-b-0">
+      <StopDot kind={stop.kind} label={stop.mark} />
+      <span className="min-w-0 flex-1 wrap-anywhere">{stop.place.name}</span>
+      <span className="pr-2 text-sm font-normal tabular-nums">{fullTime(stop.arriveAt)}</span>
+    </p>
   )
 }
 
@@ -174,12 +201,9 @@ function DropLine({ position }: { position: 'top' | 'bottom' }) {
     <span
       aria-hidden="true"
       className={cn(
-        'pointer-events-none absolute inset-x-0 z-10 flex items-center',
-        position === 'top' ? '-top-1' : '-bottom-1',
+        'pointer-events-none absolute inset-x-0 z-10 border-t-4 border-dashed border-primary',
+        position === 'top' ? '-top-0.5' : '-bottom-0.5',
       )}
-    >
-      <span className="size-2.5 rounded-full bg-primary" />
-      <span className="h-1 flex-1 rounded-full bg-primary" />
-    </span>
+    />
   )
 }

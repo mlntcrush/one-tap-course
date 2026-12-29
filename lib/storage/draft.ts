@@ -1,4 +1,5 @@
 import type { CourseInput } from '../course/types'
+import { browserStorage } from './browser-storage'
 import { parseCourseInput, serializeCourseInput } from './saved-course'
 
 const DRAFT_KEY = 'course-draft'
@@ -20,13 +21,5 @@ export function saveDraft(input: CourseInput, storage: DraftStorage | null = bro
     storage?.setItem(DRAFT_KEY, serializeCourseInput(input))
   } catch {
     // 새로고침하면 넣은 내용이 사라질 뿐이다
-  }
-}
-
-function browserStorage(): Storage | null {
-  try {
-    return window.localStorage
-  } catch {
-    return null
   }
 }

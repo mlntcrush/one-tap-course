@@ -3,6 +3,7 @@
 import { useEffect } from 'react'
 import { AppProvider, useApp } from './app-state'
 import { InputScreen } from './input-screen'
+import { RestoringScreen } from './restoring-screen'
 import { ResultScreen } from './result-screen'
 import { AiResultSheet } from './sheets/ai-result-sheet'
 import {
@@ -30,13 +31,14 @@ function Shell() {
 
   useEffect(() => {
     if (!state.toast) return
-    const t = window.setTimeout(() => patch({ toast: null }), 3500)
+    const t = window.setTimeout(() => patch({ toast: null }), 3000)
     return () => window.clearTimeout(t)
   }, [state.toast, patch])
 
   return (
     <div className="mx-auto min-h-dvh w-full max-w-[480px] bg-background">
       {state.screen === 'input' ? <InputScreen /> : null}
+      {state.screen === 'restoring' ? <RestoringScreen /> : null}
       {state.screen === 'result' ? <ResultScreen /> : null}
 
       <SearchSheet />
