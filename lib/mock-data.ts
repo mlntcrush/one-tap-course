@@ -10,13 +10,6 @@ export type Place = {
 
 export type PinMode = 'none' | 'first' | 'last'
 
-export type PlaceEntry = {
-  id: string
-  placeId: string
-  stayMinutes: number
-  pin: PinMode
-}
-
 export type LegMode = 'transit' | 'walk' | 'taxi'
 
 export type Leg = {
@@ -53,14 +46,7 @@ export type Course = {
   note?: string
 }
 
-export const MAX_PLACES = 7
-export const STAY_MIN = 30
-export const STAY_MAX = 480
-export const STAY_STEP = 30
-export const DEFAULT_STAY = 60
 export const PASTE_MAX = 1000
-export const SHARE_PATH = '/c/sample'
-export const SHARE_FIXED_DEPARTURE = '13:20'
 
 export const REGIONS = [
   '역',
@@ -126,31 +112,6 @@ export function getPlace(id: string) {
 export function placeLabel(p: Place) {
   return p.branch ? `${p.name} ${p.branch}` : p.name
 }
-
-export const DEFAULT_ORIGIN = 'seoul-station'
-export const SAME_AS_ORIGIN = 'same'
-
-export const PRESET_FOUR: PlaceEntry[] = [
-  { id: 'e1', placeId: 'gyeongbokgung', stayMinutes: 60, pin: 'none' },
-  { id: 'e2', placeId: 'ikseondong', stayMinutes: 90, pin: 'none' },
-  { id: 'e3', placeId: 'bukchon', stayMinutes: 60, pin: 'none' },
-  { id: 'e4', placeId: 'namsan', stayMinutes: 60, pin: 'last' },
-]
-
-export const PRESET_SEVEN: PlaceEntry[] = [
-  ...PRESET_FOUR,
-  { id: 'e5', placeId: 'insadong', stayMinutes: 60, pin: 'none' },
-  { id: 'e6', placeId: 'gwangjang', stayMinutes: 60, pin: 'none' },
-  { id: 'e7', placeId: 'myeongdong', stayMinutes: 60, pin: 'none' },
-]
-
-export const PRESET_FIVE_OTHERS: PlaceEntry[] = [
-  { id: 'f1', placeId: 'insadong', stayMinutes: 60, pin: 'none' },
-  { id: 'f2', placeId: 'gwangjang', stayMinutes: 60, pin: 'none' },
-  { id: 'f3', placeId: 'myeongdong', stayMinutes: 60, pin: 'none' },
-  { id: 'f4', placeId: 'seoulforest', stayMinutes: 60, pin: 'none' },
-  { id: 'f5', placeId: 'coex', stayMinutes: 60, pin: 'none' },
-]
 
 // AI paste result (A-5)
 export type AiCandidate = {

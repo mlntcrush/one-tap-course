@@ -11,14 +11,14 @@ import {
   AI_UNMATCHED,
   formatDuration,
   getPlace,
-  MAX_PLACES,
   placeLabel,
 } from '@/lib/mock-data'
+import { MAX_PLACES } from '@/lib/course/rules'
 import { cn } from '@/lib/utils'
 
 export function AiResultSheet() {
   const { open, sheet, close } = useSheet('ai-result')
-  const { state, openSheet, addPlace } = useApp()
+  const { state, openSheet } = useApp()
   const variant = sheet?.variant ?? 'default'
   const [checked, setChecked] = useDraft<string[]>(open, () => AI_CANDIDATES.map((c) => c.placeId))
   const [ambiguousPick, setAmbiguousPick] = useDraft<string | null>(open, () => null)
@@ -41,7 +41,7 @@ export function AiResultSheet() {
             <button
               type="button"
               className={cn(btn.primary, 'flex-1')}
-              onClick={() => openSheet({ type: 'search', target: 'place' })}
+              onClick={() => openSheet({ type: 'search', target: { kind: 'add' } })}
             >
               직접 검색하기
             </button>
@@ -53,7 +53,7 @@ export function AiResultSheet() {
 
   const ambiguous = variant === 'ambiguous'
   const selectedCount = checked.length + (ambiguous && ambiguousPick ? 1 : 0)
-  const remaining = Math.max(0, MAX_PLACES - state.places.length)
+  const remaining = Math.max(0, MAX_PLACES - state.input.entries.length)
   const over = selectedCount > remaining
   const disabled = selectedCount === 0 || over || (ambiguous && !ambiguousPick)
 
@@ -75,13 +75,8 @@ export function AiResultSheet() {
             type="button"
             className={cn(btn.primary, 'flex-1')}
             disabled={disabled}
-            onClick={() => {
-              AI_CANDIDATES.filter((c) => checked.includes(c.placeId)).forEach((c) =>
-                addPlace(c.placeId, c.stayMinutes, c.pin),
-              )
-              if (ambiguous && ambiguousPick) addPlace(ambiguousPick)
-              close()
-            }}
+            // 예시 장소가 목록에 섞이지 않게 넣는 연결을 끊어 두었다. 6단계에서 잇는다.
+            onClick={close}
           >
             이대로 넣기
           </button>

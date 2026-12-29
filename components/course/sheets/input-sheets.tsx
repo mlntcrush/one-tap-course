@@ -2,20 +2,21 @@
 
 import { useEffect } from 'react'
 import { CheckIcon, MinusIcon, PlusIcon } from 'lucide-react'
-import { useApp, useDraft, useSheet, type Departure } from '../app-state'
+import { useApp, useDraft, useSheet } from '../app-state'
 import { btn } from '../bits'
 import { Sheet } from '../sheet'
+import { Checkbox } from '@/components/ui/checkbox'
 import {
-  formatDuration,
-  getPlace,
-  PASTE_MAX,
-  PIN_LABEL,
-  placeLabel,
-  STAY_MAX,
-  STAY_MIN,
-  STAY_STEP,
-  type PinMode,
-} from '@/lib/mock-data'
+  DEFAULT_STAY_MINUTES,
+  MAX_STAY_MINUTES,
+  MIN_STAY_MINUTES,
+  STAY_STEP_MINUTES,
+} from '@/lib/course/rules'
+import type { CourseInput, PinMode } from '@/lib/course/types'
+import { withRo } from '@/lib/korean'
+import { formatDuration, PASTE_MAX } from '@/lib/mock-data'
+import type { EntrySettings } from '@/lib/places/edit-input'
+import { displayName, placeOf } from '@/lib/places/resolve'
 import { cn } from '@/lib/utils'
 
 const PIN_ORDER: PinMode[] = ['none', 'first', 'last']
@@ -24,35 +25,38 @@ const PIN_OPTION_LABEL: Record<PinMode, string> = { none: '없음', first: '처�
 /* A-2 */
 export function PlaceSettingsSheet() {
   const { open, sheet, close } = useSheet('place-settings')
-  const { state, updateEntry } = useApp()
-  const entry = state.places.find((e) => e.id === sheet?.entryId)
-  const [draft, setDraft] = useDraft(open, () => ({
-    stay: entry?.stayMinutes ?? 60,
-    pin: sheet?.pin ?? entry?.pin ?? 'none',
+  const { state, updateSettings } = useApp()
+  const { entries } = state.input
+  const entry = entries.find((e) => e.ref.placeId === sheet?.placeId)
+  const [draft, setDraft] = useDraft<EntrySettings & { confirmed: boolean }>(open, () => ({
+    stayMinutes: entry?.stayMinutes ?? DEFAULT_STAY_MINUTES,
+    pin: entry?.pin ?? 'none',
+    hardByTransit: entry?.hardByTransit ?? false,
     confirmed: false,
   }))
 
-  const place = entry ? getPlace(entry.placeId) : undefined
+  const name = entry ? displayName(entry.ref, state.places) : '장소 설정'
+  const address = entry && placeOf(entry.ref, state.places)?.address
   const holder =
-    entry && draft.pin !== 'none' && draft.pin !== entry.pin
-      ? state.places.find((e) => e.id !== entry.id && e.pin === draft.pin)
+    entry && draft.pin !== 'none'
+      ? entries.find((e) => e !== entry && e.pin === draft.pin)
       : undefined
   const conflict = !!holder && !draft.confirmed
-  const holderName = holder ? placeLabel(getPlace(holder.placeId)!) : ''
-  const slot = draft.pin === 'last' ? '마지막' : '처음'
 
   return (
     <Sheet
       open={open}
       onClose={close}
-      title={place ? placeLabel(place) : '장소 설정'}
+      title={name}
+      description={address ? `주소: ${address}` : undefined}
       footer={
         <button
           type="button"
           className={cn(btn.primary, 'flex-1')}
           disabled={!entry || conflict}
           onClick={() => {
-            if (entry) updateEntry(entry.id, draft.stay, draft.pin)
+            const { confirmed: _, ...settings } = draft
+            if (entry) updateSettings(entry.ref.placeId, settings)
             close()
           }}
         >
@@ -69,20 +73,20 @@ export function PlaceSettingsSheet() {
             <button
               type="button"
               aria-label="30분 줄이기"
-              disabled={draft.stay <= STAY_MIN}
-              onClick={() => setDraft((d) => ({ ...d, stay: d.stay - STAY_STEP }))}
+              disabled={draft.stayMinutes <= MIN_STAY_MINUTES}
+              onClick={() => setDraft((d) => ({ ...d, stayMinutes: d.stayMinutes - STAY_STEP_MINUTES }))}
               className="flex size-12 items-center justify-center rounded-lg text-foreground hover:bg-muted disabled:text-muted-foreground disabled:opacity-50"
             >
               <MinusIcon className="size-5" aria-hidden="true" />
             </button>
             <output aria-live="polite" className="text-xl font-bold tabular-nums">
-              {formatDuration(draft.stay)}
+              {formatDuration(draft.stayMinutes)}
             </output>
             <button
               type="button"
               aria-label="30분 늘리기"
-              disabled={draft.stay >= STAY_MAX}
-              onClick={() => setDraft((d) => ({ ...d, stay: d.stay + STAY_STEP }))}
+              disabled={draft.stayMinutes >= MAX_STAY_MINUTES}
+              onClick={() => setDraft((d) => ({ ...d, stayMinutes: d.stayMinutes + STAY_STEP_MINUTES }))}
               className="flex size-12 items-center justify-center rounded-lg text-foreground hover:bg-muted disabled:text-muted-foreground disabled:opacity-50"
             >
               <PlusIcon className="size-5" aria-hidden="true" />
@@ -106,13 +110,13 @@ export function PlaceSettingsSheet() {
           </div>
         </fieldset>
 
-        {conflict ? (
+        {conflict && holder ? (
           <div role="alert" className="flex flex-col gap-3 rounded-xl bg-muted p-4">
             <p className="text-base leading-relaxed font-semibold">
-              {slot}은 한 곳만 고정할 수 있어요
+              {PIN_OPTION_LABEL[draft.pin]}은 한 곳만 고정할 수 있어요
             </p>
-            <p className="text-sm text-muted-foreground">
-              지금은 {holderName}이(가) {PIN_LABEL[draft.pin]}이에요
+            <p className="text-base leading-relaxed">
+              {displayName(holder.ref, state.places)} 대신 {withRo(name)} 바꿀까요?
             </p>
             <div className="grid grid-cols-2 gap-2">
               <button
@@ -132,6 +136,21 @@ export function PlaceSettingsSheet() {
             </div>
           </div>
         ) : null}
+
+        <section aria-labelledby="way-label" className="flex flex-col gap-1">
+          <h3 id="way-label" className="text-base font-semibold">
+            가는 방법
+          </h3>
+          <label htmlFor="hard-by-transit" className="flex min-h-12 cursor-pointer items-center gap-3">
+            <Checkbox
+              id="hard-by-transit"
+              checked={draft.hardByTransit}
+              onCheckedChange={(hardByTransit) => setDraft((d) => ({ ...d, hardByTransit }))}
+              className="size-6 rounded-md [&_svg]:size-4"
+            />
+            <span className="text-base">대중교통으로 가기 어려운 곳</span>
+          </label>
+        </section>
       </div>
     </Sheet>
   )
@@ -169,12 +188,16 @@ export function ChoiceOption({
 const HOURS = Array.from({ length: 24 }, (_, i) => i)
 const MINUTES = Array.from({ length: 12 }, (_, i) => i * 5)
 
+const DEFAULT_SET_MINUTE = 13 * 60
+
 export function DepartureSheet() {
   const { open, close } = useSheet('departure')
   const { state, patch } = useApp()
-  const [draft, setDraft] = useDraft<Departure>(open, () => state.departure)
-  const hour = draft.mode === 'set' ? draft.hour : 13
-  const minute = draft.mode === 'set' ? draft.minute : 0
+  const [draft, setDraft] = useDraft<CourseInput['departure']>(open, () => state.input.departure)
+  const minuteOfDay = draft.mode === 'set' ? draft.minuteOfDay : DEFAULT_SET_MINUTE
+  const hour = Math.floor(minuteOfDay / 60)
+  const minute = minuteOfDay % 60
+  const setTime = (h: number, m: number) => setDraft({ mode: 'set', minuteOfDay: h * 60 + m })
 
   const selectClass =
     'h-12 w-full rounded-xl border border-input bg-background px-3 text-base tabular-nums outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30'
@@ -183,12 +206,12 @@ export function DepartureSheet() {
     <Sheet
       open={open}
       onClose={close}
-      title="출발 시각"
+      title="언제 출발하나요?"
       footer={
         <button
           type="button"
           className={cn(btn.primary, 'flex-1')}
-          onClick={() => patch({ departure: draft, sheet: null })}
+          onClick={() => patch((s) => ({ input: { ...s.input, departure: draft }, sheet: null }))}
         >
           완료
         </button>
@@ -207,7 +230,7 @@ export function DepartureSheet() {
             name="departure"
             checked={draft.mode === 'set'}
             label="시각 정하기"
-            onChange={() => setDraft({ mode: 'set', hour, minute })}
+            onChange={() => setTime(hour, minute)}
           />
         </fieldset>
         {draft.mode === 'set' ? (
@@ -217,7 +240,7 @@ export function DepartureSheet() {
               <select
                 className={selectClass}
                 value={hour}
-                onChange={(e) => setDraft({ mode: 'set', hour: Number(e.target.value), minute })}
+                onChange={(e) => setTime(Number(e.target.value), minute)}
               >
                 {HOURS.map((h) => (
                   <option key={h} value={h}>
@@ -231,7 +254,7 @@ export function DepartureSheet() {
               <select
                 className={selectClass}
                 value={minute}
-                onChange={(e) => setDraft({ mode: 'set', hour, minute: Number(e.target.value) })}
+                onChange={(e) => setTime(hour, Number(e.target.value))}
               >
                 {MINUTES.map((m) => (
                   <option key={m} value={m}>
@@ -325,7 +348,7 @@ export function AiUnavailableSheet() {
           <button
             type="button"
             className={cn(btn.primary, 'flex-1')}
-            onClick={() => openSheet({ type: 'search', target: 'place' })}
+            onClick={() => openSheet({ type: 'search', target: { kind: 'add' } })}
           >
             직접 검색하기
           </button>

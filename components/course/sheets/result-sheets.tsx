@@ -68,29 +68,6 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
   )
 }
 
-/* B-3 fallback */
-export function ShareFailSheet() {
-  const { open, close } = useSheet('share-fail')
-  const { shareUrl } = useApp()
-  return (
-    <Sheet
-      open={open}
-      onClose={close}
-      title="링크를 복사하지 못했어요"
-      description="아래 주소를 길게 눌러 복사해 주세요"
-      footer={
-        <button type="button" className={cn(btn.outline, 'flex-1')} onClick={close}>
-          닫기
-        </button>
-      }
-    >
-      <p className="rounded-xl border border-input bg-muted px-4 py-3 font-mono text-base break-all select-all">
-        {open ? shareUrl() : ''}
-      </p>
-    </Sheet>
-  )
-}
-
 /* B-4 */
 const VISIT_LIST = COURSES.fast.stops.filter((s) => s.kind === 'place')
 

@@ -1,6 +1,6 @@
 'use client'
 
-import { ArrowUpDownIcon, ChevronLeftIcon, InfoIcon, RotateCcwIcon, Share2Icon } from 'lucide-react'
+import { ArrowUpDownIcon, ChevronLeftIcon, RotateCcwIcon } from 'lucide-react'
 import { useApp } from './app-state'
 import { btn } from './bits'
 import { RouteMap } from './route-map'
@@ -25,13 +25,6 @@ export function ResultScreen() {
           입력으로
         </button>
       </div>
-
-      {state.resultMode === 'shared' ? (
-        <p className="mx-4 flex items-start gap-2 rounded-xl bg-primary-soft px-4 py-3 text-sm leading-relaxed text-foreground">
-          <InfoIcon className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
-          공유받은 코스예요. 바꿔도 친구의 원래 링크는 그대로예요
-        </p>
-      ) : null}
 
       {courses.length > 1 ? (
         <Tabs
@@ -69,7 +62,7 @@ export function ResultScreen() {
 }
 
 function CourseView({ course }: { course: Course }) {
-  const { state, openSheet, share, patch } = useApp()
+  const { state, openSheet, patch } = useApp()
   const replanned = state.resultMode === 'replanned'
 
   return (
@@ -113,21 +106,6 @@ function CourseView({ course }: { course: Course }) {
       </section>
 
       <section aria-label="코스 메뉴" className="flex flex-col gap-2 px-4">
-        <button
-          type="button"
-          className={cn(btn.primary, 'w-full')}
-          disabled={replanned}
-          aria-describedby={replanned ? 'share-disabled' : undefined}
-          onClick={() => void share()}
-        >
-          <Share2Icon className="size-5" aria-hidden="true" />
-          링크 공유
-        </button>
-        {replanned ? (
-          <p id="share-disabled" className="text-sm text-muted-foreground">
-            현재 위치가 들어 있어 공유할 수 없어요
-          </p>
-        ) : null}
         <div className="grid grid-cols-2 gap-2">
           <button
             type="button"

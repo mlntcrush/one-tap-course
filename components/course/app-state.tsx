@@ -1,47 +1,45 @@
 'use client'
 
-import { createContext, useCallback, useContext, useMemo, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { COURSES, type Course, type CourseId } from '@/lib/mock-data'
+import type { CourseInput } from '@/lib/course/types'
 import {
-  COURSES,
-  DEFAULT_ORIGIN,
-  DEFAULT_STAY,
-  MAX_PLACES,
-  SAME_AS_ORIGIN,
-  SHARE_FIXED_DEPARTURE,
-  SHARE_PATH,
-  type Course,
-  type CourseId,
-  type PinMode,
-  type PlaceEntry,
-} from '@/lib/mock-data'
-
-export type Departure = { mode: 'now' } | { mode: 'set'; hour: number; minute: number }
-
-export type SearchTarget = 'place' | 'origin' | 'destination'
+  INITIAL_INPUT,
+  putPlace,
+  removeEntry,
+  updateEntry,
+  type EntrySettings,
+  type KakaoRef,
+  type PickTarget,
+} from '@/lib/places/edit-input'
+import { kakaoRefs, resolvePlaces, type PlaceStatuses } from '@/lib/places/resolve'
+import type { FoundPlace, PlaceSearch } from '@/lib/places/search'
+import { loadDraft, saveDraft } from '@/lib/storage/draft'
 
 export type Sheet =
-  | { type: 'search'; target: SearchTarget; query?: string }
-  | { type: 'place-settings'; entryId: string; pin?: PinMode }
+  | { type: 'search'; target: PickTarget; query?: string }
+  | { type: 'place-settings'; placeId: string }
   | { type: 'departure' }
   | { type: 'paste'; loading?: boolean }
   | { type: 'ai-result'; variant: 'default' | 'ambiguous' | 'empty' }
   | { type: 'ai-unavailable' }
   | { type: 'segment'; courseId: CourseId; legIndex: number }
   | { type: 'reorder' }
-  | { type: 'share-fail' }
   | { type: 'visited' }
   | { type: 'no-location' }
 
 export type SheetType = Sheet['type']
 
 export type AppState = {
-  screen: 'input' | 'result' | 'broken'
-  origin: string
-  destination: string
-  departure: Departure
-  places: PlaceEntry[]
+  screen: 'input' | 'result'
+  /** 사용자가 넣은 내용. 브라우저에 저장한다. */
+  input: CourseInput
+  /** 카카오에서 받은 정보와 찾은 상태. 장소 ID로 찾는다. 저장하지 않는다. */
+  places: PlaceStatuses
+  /** 저장된 내용을 읽었는지. 서버와 브라우저의 첫 화면은 늘 false다. */
+  restored: boolean
   pasteText: string
-  resultMode: 'normal' | 'shared' | 'replanned'
+  resultMode: 'normal' | 'replanned'
   courseSet: 'day' | 'night'
   hasMine: boolean
   activeCourse: CourseId
@@ -49,12 +47,11 @@ export type AppState = {
   toast: { message: string; key: number } | null
 }
 
-export const INITIAL_STATE: AppState = {
+const INITIAL_STATE: AppState = {
   screen: 'input',
-  origin: DEFAULT_ORIGIN,
-  destination: SAME_AS_ORIGIN,
-  departure: { mode: 'now' },
-  places: [],
+  input: INITIAL_INPUT,
+  places: {},
+  restored: false,
   pasteText: '',
   resultMode: 'normal',
   courseSet: 'day',
@@ -69,37 +66,26 @@ type Patch = Partial<AppState> | ((s: AppState) => Partial<AppState>)
 type AppContextValue = {
   state: AppState
   patch: (p: Patch) => void
-  replace: (s: AppState) => void
   courses: Course[]
+  search: PlaceSearch
   openSheet: (sheet: Sheet) => void
   closeSheet: () => void
   showToast: (message: string) => void
-  addPlace: (placeId: string, stayMinutes?: number, pin?: PinMode) => void
-  removePlace: (entryId: string) => void
-  updateEntry: (entryId: string, stayMinutes: number, pin: PinMode) => void
+  pickPlace: (target: PickTarget, place: FoundPlace, query: string) => void
+  removePlace: (placeId: string) => void
+  updateSettings: (placeId: string, settings: EntrySettings) => void
+  retryUnavailable: () => void
   planCourse: () => void
-  share: () => Promise<void>
-  shareUrl: () => string
 }
 
 const AppContext = createContext<AppContextValue | null>(null)
 
-let entrySeq = 100
-
-export function AppProvider({
-  initial,
-  children,
-}: {
-  initial?: Partial<AppState>
-  children: React.ReactNode
-}) {
-  const [state, setState] = useState<AppState>({ ...INITIAL_STATE, ...initial })
+export function AppProvider({ search, children }: { search: PlaceSearch; children: React.ReactNode }) {
+  const [state, setState] = useState<AppState>(INITIAL_STATE)
 
   const patch = useCallback((p: Patch) => {
     setState((s) => ({ ...s, ...(typeof p === 'function' ? p(s) : p) }))
   }, [])
-
-  const replace = useCallback((s: AppState) => setState(s), [])
 
   const openSheet = useCallback((sheet: Sheet) => patch({ sheet }), [patch])
   const closeSheet = useCallback(() => patch({ sheet: null }), [patch])
@@ -109,32 +95,61 @@ export function AppProvider({
     [patch],
   )
 
-  const addPlace = useCallback(
-    (placeId: string, stayMinutes = DEFAULT_STAY, pin: PinMode = 'none') =>
-      patch((s) => {
-        if (s.places.length >= MAX_PLACES) return {}
-        if (s.places.some((e) => e.placeId === placeId)) return {}
-        const places = pin === 'none' ? s.places : s.places.map((e) => (e.pin === pin ? { ...e, pin: 'none' as PinMode } : e))
-        entrySeq += 1
-        return { places: [...places, { id: `n${entrySeq}`, placeId, stayMinutes, pin }] }
-      }),
+  const checkPlaces = useCallback(
+    (refs: KakaoRef[]) => {
+      const checking = refs.map((ref) => [ref.placeId, { status: 'checking' }] as const)
+      patch((s) => ({ places: { ...s.places, ...Object.fromEntries(checking) } }))
+      void resolvePlaces(refs, search, (placeId, result) =>
+        // 기다리는 동안 사용자가 직접 찾아 넣었으면 그것을 지킨다
+        patch((s) =>
+          s.places[placeId]?.status === 'checking'
+            ? { places: { ...s.places, [placeId]: result } }
+            : {},
+        ),
+      )
+    },
+    [patch, search],
+  )
+
+  const restoreStarted = useRef(false)
+  useEffect(() => {
+    if (restoreStarted.current) return
+    restoreStarted.current = true
+    const input = loadDraft() ?? INITIAL_INPUT
+    patch({ input, restored: true })
+    checkPlaces(kakaoRefs(input))
+  }, [patch, checkPlaces])
+
+  useEffect(() => {
+    if (state.restored) saveDraft(state.input)
+  }, [state.restored, state.input])
+
+  const retryUnavailable = useCallback(
+    () =>
+      checkPlaces(
+        kakaoRefs(state.input).filter((ref) => state.places[ref.placeId]?.status === 'unavailable'),
+      ),
+    [checkPlaces, state.input, state.places],
+  )
+
+  const pickPlace = useCallback(
+    (target: PickTarget, place: FoundPlace, query: string) =>
+      patch((s) => ({
+        input: putPlace(s.input, target, { kind: 'kakao', placeId: place.placeId, query }),
+        places: { ...s.places, [place.placeId]: { status: 'found', place } },
+        sheet: null,
+      })),
     [patch],
   )
 
   const removePlace = useCallback(
-    (entryId: string) => patch((s) => ({ places: s.places.filter((e) => e.id !== entryId) })),
+    (placeId: string) => patch((s) => ({ input: removeEntry(s.input, placeId) })),
     [patch],
   )
 
-  const updateEntry = useCallback(
-    (entryId: string, stayMinutes: number, pin: PinMode) =>
-      patch((s) => ({
-        places: s.places.map((e) => {
-          if (e.id === entryId) return { ...e, stayMinutes, pin }
-          if (pin !== 'none' && e.pin === pin) return { ...e, pin: 'none' }
-          return e
-        }),
-      })),
+  const updateSettings = useCallback(
+    (placeId: string, settings: EntrySettings) =>
+      patch((s) => ({ input: updateEntry(s.input, placeId, settings) })),
     [patch],
   )
 
@@ -151,26 +166,6 @@ export function AppProvider({
     [patch],
   )
 
-  const shareUrl = useCallback(() => {
-    const origin = typeof window === 'undefined' ? '' : window.location.origin
-    return `${origin}${SHARE_PATH}`
-  }, [])
-
-  const share = useCallback(async () => {
-    const wasNow = state.departure.mode === 'now'
-    try {
-      if (!navigator.clipboard) throw new Error('clipboard unavailable')
-      await navigator.clipboard.writeText(shareUrl())
-      showToast(
-        wasNow
-          ? `링크를 복사했어요. 단톡방에 붙여 넣어 주세요\n출발 시각을 ${SHARE_FIXED_DEPARTURE}으로 고정했어요`
-          : '링크를 복사했어요. 단톡방에 붙여 넣어 주세요',
-      )
-    } catch {
-      openSheet({ type: 'share-fail' })
-    }
-  }, [state.departure.mode, shareUrl, showToast, openSheet])
-
   const courses = useMemo<Course[]>(() => {
     if (state.resultMode === 'replanned') return [COURSES.replanned]
     if (state.courseSet === 'night') return [COURSES.night]
@@ -181,19 +176,31 @@ export function AppProvider({
     () => ({
       state,
       patch,
-      replace,
       courses,
+      search,
       openSheet,
       closeSheet,
       showToast,
-      addPlace,
+      pickPlace,
       removePlace,
-      updateEntry,
+      updateSettings,
+      retryUnavailable,
       planCourse,
-      share,
-      shareUrl,
     }),
-    [state, patch, replace, courses, openSheet, closeSheet, showToast, addPlace, removePlace, updateEntry, planCourse, share, shareUrl],
+    [
+      state,
+      patch,
+      courses,
+      search,
+      openSheet,
+      closeSheet,
+      showToast,
+      pickPlace,
+      removePlace,
+      updateSettings,
+      retryUnavailable,
+      planCourse,
+    ],
   )
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>
