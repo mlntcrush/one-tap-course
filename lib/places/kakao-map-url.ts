@@ -11,7 +11,11 @@ function pointPart({ name, lat, lng }: ResolvedPlace): string {
   return `${encodeURIComponent(safeName)},${lat},${lng}`
 }
 
-/** 두 장소 사이의 길찾기를 이동 수단에 맞춰 연다. */
+/**
+ * 두 장소 사이의 길찾기를 이동 수단에 맞춰 연다.
+ * 장소 ID가 없는 출발지는 현재 위치이므로 좌표를 넘기지 않고 목적지만 연다. PRD RE-10.
+ */
 export function kakaoRouteUrl(from: ResolvedPlace, to: ResolvedPlace, mode: LegMode): string {
+  if (from.placeId === null) return `${KAKAO_MAP}/to/${to.placeId ?? pointPart(to)}`
   return `${KAKAO_MAP}/by/${BY[mode]}/${pointPart(from)}/${pointPart(to)}`
 }

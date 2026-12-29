@@ -12,9 +12,24 @@ import { COURSE_LABEL, type Course, type CourseKind } from '@/lib/course/trip'
 import { cn } from '@/lib/utils'
 
 export function ResultScreen() {
-  const { state, patch, courses, backToInput } = useApp()
+  const { state, patch, courses, backToInput, backToOriginal } = useApp()
   const active = courses.find((c) => c.kind === state.activeCourse) ?? courses[0]
   if (!active) return null
+
+  if (state.replan) {
+    return (
+      <main className="flex flex-col gap-5 pt-2 pb-24">
+        <div className="px-2">
+          <button type="button" className={btn.ghost} onClick={backToOriginal}>
+            <ChevronLeftIcon className="size-5" aria-hidden="true" />
+            원래 코스로
+          </button>
+        </div>
+        <h1 className="px-4 text-lg font-bold">현재 위치에서 다시 짠 코스</h1>
+        <CourseView course={active} />
+      </main>
+    )
+  }
 
   if (state.confirmed) {
     return (
@@ -111,7 +126,7 @@ function CourseView({ course }: { course: Course }) {
         />
       </section>
 
-      {state.confirmed ? <ConfirmedMenu /> : <DraftMenu course={course} />}
+      {state.confirmed ? <TravelMenu /> : <DraftMenu course={course} />}
     </div>
   )
 }
@@ -153,28 +168,39 @@ function DraftMenu({ course }: { course: Course }) {
   )
 }
 
-/** 확정한 뒤, 여행 중에 쓴다 */
-function ConfirmedMenu() {
-  const { reopenCourse } = useApp()
+/** 확정한 뒤, 여행 중에 쓴다. 다시 짠 결과에서도 또 다시 짤 수 있다. */
+function TravelMenu() {
+  const { state, openSheet, reopenCourse, backToOriginal } = useApp()
   return (
     <section aria-label="코스 메뉴" className="flex flex-col gap-2 px-4">
-      {/* 5단계에서 켠다 */}
-      <button type="button" className={btn.outline} disabled>
+      <button type="button" className={btn.primary} onClick={() => openSheet({ type: 'visited' })}>
         <RotateCcwIcon className="size-5 shrink-0" aria-hidden="true" />
         남은 곳 다시 짜기
-        <span className="ml-auto text-sm font-medium">준비 중</span>
       </button>
-      <button
-        type="button"
-        className={btn.outline}
-        onClick={() => {
-          reopenCourse()
-          toTop()
-        }}
-      >
-        <PencilIcon className="size-5 shrink-0" aria-hidden="true" />
-        다시 고치기
-      </button>
+      {state.replan ? (
+        <button
+          type="button"
+          className={btn.outline}
+          onClick={() => {
+            backToOriginal()
+            toTop()
+          }}
+        >
+          원래 코스 보기
+        </button>
+      ) : (
+        <button
+          type="button"
+          className={btn.outline}
+          onClick={() => {
+            reopenCourse()
+            toTop()
+          }}
+        >
+          <PencilIcon className="size-5 shrink-0" aria-hidden="true" />
+          다시 고치기
+        </button>
+      )}
     </section>
   )
 }

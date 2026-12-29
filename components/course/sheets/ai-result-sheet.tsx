@@ -9,10 +9,10 @@ import {
   AI_AMBIGUOUS,
   AI_CANDIDATES,
   AI_UNMATCHED,
-  formatDuration,
   getPlace,
   placeLabel,
 } from '@/lib/mock-data'
+import { formatDuration } from '@/lib/course/format'
 import { MAX_PLACES } from '@/lib/course/rules'
 import { cn } from '@/lib/utils'
 

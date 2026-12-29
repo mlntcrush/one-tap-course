@@ -1,19 +1,16 @@
 'use client'
 
+import { useEffect, useRef, useState } from 'react'
 import { ExternalLinkIcon, LocateFixedIcon } from 'lucide-react'
 import { useApp, useDraft, useSheet } from '../app-state'
 import { btn, LastTrainNotice, PinBadge, TaxiBadge } from '../bits'
+import { PlaceSearchPanel } from '../place-search'
 import { Sheet } from '../sheet'
 import { ChoiceOption } from './input-sheets'
 import { Checkbox } from '@/components/ui/checkbox'
 import { formatDuration, fullTime, LEG_LABEL } from '@/lib/course/format'
-import {
-  COURSES,
-  getPlace,
-  PLACES,
-  REGIONS,
-  VISITED_DEFAULT,
-} from '@/lib/mock-data'
+import type { ResolvedPlace } from '@/lib/course/types'
+import { findCurrentLocation } from '@/lib/places/current-location'
 import { kakaoRouteUrl } from '@/lib/places/kakao-map-url'
 import { cn } from '@/lib/utils'
 
@@ -59,6 +56,11 @@ export function SegmentSheet() {
         {leg.mode === 'taxi' ? (
           <p className="text-base leading-relaxed">대중교통으로 가기 어렵다고 표시한 구간이에요</p>
         ) : null}
+        {from.place.placeId === null ? (
+          <p className="text-base leading-relaxed">
+            현재 위치는 카카오맵에 넘기지 않아요. 카카오맵에는 도착지만 열려요
+          </p>
+        ) : null}
         <p className="text-sm leading-relaxed text-muted-foreground">
           거리로 추정한 시간이에요. 실제 노선은 카카오맵에서 확인하세요
         </p>
@@ -76,21 +78,47 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
   )
 }
 
-/* B-4 */
-const VISIT_LIST = COURSES.fast.stops.filter((s) => s.kind === 'place')
+/** 확정한 코스의 장소들. 방문하는 차례다. */
+function useConfirmedVisits() {
+  return useApp().activePlan?.stops.filter((stop) => stop.kind === 'place') ?? []
+}
 
+/* B-4 */
 export function VisitedSheet() {
   const { open, close } = useSheet('visited')
-  const { patch } = useApp()
-  const [checked, setChecked] = useDraft<string[]>(open, () =>
-    VISIT_LIST.filter((s) => VISITED_DEFAULT.includes(s.mapKey ?? '')).map((s) => s.name),
-  )
+  const { openSheet, visitedIds, toggleVisited, replanFrom } = useApp()
+  const visits = useConfirmedVisits()
+  const isVisited = (place: ResolvedPlace) => place.placeId !== null && visitedIds.includes(place.placeId)
+  const nothingLeft = visits.every((stop) => isVisited(stop.place))
+
+  const [locating, setLocating] = useState(false)
+  const latest = useRef(0)
+  // 기다리는 동안 닫으면 늦게 온 위치를 버린다
+  useEffect(() => {
+    if (open) return
+    latest.current += 1
+    setLocating(false)
+  }, [open])
+
+  const locate = async () => {
+    latest.current += 1
+    const mine = latest.current
+    setLocating(true)
+    const here = await findCurrentLocation(navigator.geolocation)
+    if (mine !== latest.current) return
+    if (!here) {
+      openSheet({ type: 'no-location' })
+      return
+    }
+    replanFrom(here)
+    window.scrollTo({ top: 0 })
+  }
 
   return (
     <Sheet
       open={open}
       onClose={close}
-      title="다녀온 곳을 골라 주세요"
+      title="다녀온 곳을 체크해 주세요"
       description={
         <span className="inline-flex items-center gap-1.5">
           <LocateFixedIcon className="size-4 shrink-0 text-primary" aria-hidden="true" />
@@ -98,35 +126,46 @@ export function VisitedSheet() {
         </span>
       }
       footer={
-        <button
-          type="button"
-          className={cn(btn.primary, 'flex-1')}
-          onClick={() => patch({ sheet: null })}
-        >
-          현재 위치에서 다시 짜기
-        </button>
+        <div className="flex flex-1 flex-col gap-2">
+          <p id="nothing-left" role="status" className="text-center text-sm text-muted-foreground empty:hidden">
+            {nothingLeft ? '남은 곳이 없어요' : null}
+          </p>
+          <button
+            type="button"
+            aria-describedby="nothing-left"
+            className={btn.primary}
+            disabled={nothingLeft || locating}
+            onClick={() => void locate()}
+          >
+            {locating ? '현재 위치를 찾고 있어요' : '현재 위치에서 다시 짜기'}
+          </button>
+        </div>
       }
     >
       <ul className="flex flex-col divide-y divide-border border-y border-border">
-        {VISIT_LIST.map((s) => {
-          const id = `visited-${s.mapKey}`
-          const on = checked.includes(s.name)
+        {visits.map(({ place, mark, pin }) => {
+          const id = `visited-${place.placeId}`
+          const on = isVisited(place)
           return (
-            <li key={s.name}>
+            <li key={place.placeId}>
               <label htmlFor={id} className="flex min-h-14 cursor-pointer items-center gap-3 py-2">
                 <Checkbox
                   id={id}
                   checked={on}
-                  onCheckedChange={(v) =>
-                    setChecked((l) => (v ? [...l, s.name] : l.filter((x) => x !== s.name)))
-                  }
+                  disabled={locating}
+                  onCheckedChange={(checked) => place.placeId && toggleVisited(place.placeId, checked)}
                   className="size-6 rounded-md [&_svg]:size-4"
                 />
-                <span className="flex flex-wrap items-center gap-2">
-                  <span className={cn('text-base font-semibold', on && 'text-muted-foreground line-through')}>
-                    {s.name}
+                <span className="flex min-w-0 flex-wrap items-center gap-2">
+                  <span
+                    className={cn(
+                      'text-base font-semibold break-keep wrap-anywhere',
+                      on && 'text-muted-foreground line-through',
+                    )}
+                  >
+                    {mark}. {place.name}
                   </span>
-                  {s.pin ? <PinBadge pin={s.pin} /> : null}
+                  <PinBadge pin={pin} />
                   {on ? <span className="text-sm text-muted-foreground">다녀왔어요</span> : null}
                 </span>
               </label>
@@ -141,8 +180,9 @@ export function VisitedSheet() {
 /* B-5 */
 export function NoLocationSheet() {
   const { open, close } = useSheet('no-location')
-  const { patch } = useApp()
-  const [pick, setPick] = useDraft<string | null>(open, () => null)
+  const { replanFrom } = useApp()
+  const visits = useConfirmedVisits()
+  const [pick, setPick] = useDraft<ResolvedPlace | null>(open, () => null)
 
   return (
     <Sheet
@@ -155,35 +195,31 @@ export function NoLocationSheet() {
           type="button"
           className={cn(btn.primary, 'flex-1')}
           disabled={!pick}
-          onClick={() => patch({ sheet: null })}
+          onClick={() => {
+            if (pick) replanFrom(pick)
+            window.scrollTo({ top: 0 })
+          }}
         >
           여기서 다시 짜기
         </button>
       }
     >
-      <fieldset className="flex flex-col gap-4">
-        <legend className="sr-only">지금 있는 곳</legend>
-        {REGIONS.map((region) => {
-          const items = PLACES.filter((p) => p.region === region)
-          return (
-            <div key={region} className="flex flex-col gap-2">
-              <p className="text-sm font-semibold text-muted-foreground">{region}</p>
-              <div className="grid grid-cols-2 gap-2">
-                {items.map((p) => (
-                  <ChoiceOption
-                    key={p.id}
-                    name="here"
-                    checked={pick === p.id}
-                    onChange={() => setPick(p.id)}
-                    className="justify-start px-3 text-left break-keep"
-                    label={getPlace(p.id)?.branch ? `${p.name} ${p.branch}` : p.name}
-                  />
-                ))}
-              </div>
-            </div>
-          )
-        })}
-      </fieldset>
+      <div className="flex flex-col gap-5">
+        <PlaceSearchPanel selectedId={pick?.placeId ?? null} onChoose={(place) => setPick(place)} />
+        <fieldset className="flex flex-col gap-2">
+          <legend className="pb-2 text-sm font-semibold text-muted-foreground">코스에 넣은 장소</legend>
+          {visits.map(({ place }) => (
+            <ChoiceOption
+              key={place.placeId}
+              name="here"
+              checked={pick?.placeId === place.placeId}
+              onChange={() => setPick(place)}
+              className="justify-start text-left break-keep"
+              label={place.name}
+            />
+          ))}
+        </fieldset>
+      </div>
     </Sheet>
   )
 }

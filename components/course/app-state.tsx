@@ -2,8 +2,9 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { clockTime } from '@/lib/course/format'
+import { replanCourse, replanTrip } from '@/lib/course/replan'
 import { courseOf, planCourses, type Course, type CourseKind, type Trip } from '@/lib/course/trip'
-import type { CourseInput, VisitOrder } from '@/lib/course/types'
+import type { CourseInput, LatLng, VisitOrder } from '@/lib/course/types'
 import { buildTrip, minuteOfDay } from '@/lib/places/build-trip'
 import {
   INITIAL_INPUT,
@@ -19,6 +20,7 @@ import { kakaoRefs, resolvePlaces, type PlaceStatuses } from '@/lib/places/resol
 import type { FoundPlace, PlaceSearch } from '@/lib/places/search'
 import { clearConfirmed, loadConfirmed, saveConfirmed } from '@/lib/storage/confirmed'
 import { loadDraft, saveDraft } from '@/lib/storage/draft'
+import { courseKey, loadVisited, saveVisited } from '@/lib/storage/visited'
 
 export type Sheet =
   | { type: 'search'; target: PickTarget; query?: string }
@@ -51,6 +53,10 @@ export type AppState = {
   mineOrder: VisitOrder | null
   /** 확정했는지. 확정하면 `activeCourse` 하나만 보여준다. */
   confirmed: boolean
+  /** 남은 곳만 다시 짠 것. 현재 위치가 들어 있어 저장하지 않는다(PRD 7.3절). */
+  replan: Trip | null
+  /** 다녀온 곳의 장소 ID. 어느 코스의 체크인지 함께 둔다. */
+  visited: { key: string; placeIds: string[] } | null
   sheet: Sheet | null
   toast: { message: string; key: number } | null
 }
@@ -65,6 +71,8 @@ const INITIAL_STATE: AppState = {
   activeCourse: 'fast',
   mineOrder: null,
   confirmed: false,
+  replan: null,
+  visited: null,
   sheet: null,
   toast: null,
 }
@@ -74,7 +82,10 @@ type Patch = Partial<AppState> | ((s: AppState) => Partial<AppState>)
 type AppContextValue = {
   state: AppState
   patch: (p: Patch) => void
+  /** 화면에 보여줄 코스. 다시 짰으면 그 결과 하나다. */
   courses: Course[]
+  /** 다시 짜기 전의 코스에서 고른 것. 확정한 뒤에는 확정한 코스다. */
+  activePlan: Course | null
   search: PlaceSearch
   openSheet: (sheet: Sheet) => void
   closeSheet: () => void
@@ -88,6 +99,11 @@ type AppContextValue = {
   saveMyOrder: (order: VisitOrder) => void
   confirmCourse: (kind: CourseKind) => void
   reopenCourse: () => void
+  /** 확정한 코스에서 다녀온 곳의 장소 ID */
+  visitedIds: string[]
+  toggleVisited: (placeId: string, on: boolean) => void
+  replanFrom: (here: LatLng) => void
+  backToOriginal: () => void
 }
 
 const AppContext = createContext<AppContextValue | null>(null)
@@ -193,7 +209,7 @@ export function AppProvider({ search, children }: { search: PlaceSearch; childre
     patch((s) => {
       const trip = buildTrip(s.input, s.places, minuteOfDay(new Date()))
       return trip
-        ? { screen: 'result', trip, activeCourse: 'fast', mineOrder: null, confirmed: false, sheet: null }
+        ? { screen: 'result', trip, activeCourse: 'fast', mineOrder: null, confirmed: false, replan: null, sheet: null }
         : {}
     })
   }, [patch])
@@ -228,17 +244,49 @@ export function AppProvider({ search, children }: { search: PlaceSearch; childre
     patch({ confirmed: false, sheet: null })
   }, [patch])
 
-  const { trip, mineOrder } = state
-  const courses = useMemo(() => {
+  const visitedKey = useMemo(() => courseKey(state.input), [state.input])
+  const visitedIds = useMemo(
+    () => (state.visited?.key === visitedKey ? state.visited.placeIds : loadVisited(visitedKey)),
+    [state.visited, visitedKey],
+  )
+
+  const toggleVisited = useCallback(
+    (placeId: string, on: boolean) => {
+      const others = visitedIds.filter((id) => id !== placeId)
+      const placeIds = on ? [...others, placeId] : others
+      saveVisited(visitedKey, placeIds)
+      patch({ visited: { key: visitedKey, placeIds } })
+    },
+    [patch, visitedIds, visitedKey],
+  )
+
+  const replanFrom = useCallback(
+    (here: LatLng) =>
+      patch((s) =>
+        s.trip ? { replan: replanTrip(s.trip, visitedIds, here, minuteOfDay(new Date())), sheet: null } : {},
+      ),
+    [patch, visitedIds],
+  )
+
+  const backToOriginal = useCallback(() => patch({ replan: null, sheet: null }), [patch])
+
+  const { trip, mineOrder, replan, activeCourse } = state
+  const planned = useMemo(() => {
     if (!trip) return []
     return [...planCourses(trip), ...(mineOrder ? [courseOf(trip, 'mine', mineOrder)] : [])]
   }, [trip, mineOrder])
+  const courses = useMemo(
+    () => (replan ? [replanCourse(replan, activeCourse)] : planned),
+    [replan, activeCourse, planned],
+  )
+  const activePlan = planned.find((course) => course.kind === activeCourse) ?? planned[0] ?? null
 
   const value = useMemo<AppContextValue>(
     () => ({
       state,
       patch,
       courses,
+      activePlan,
       search,
       openSheet,
       closeSheet,
@@ -252,11 +300,16 @@ export function AppProvider({ search, children }: { search: PlaceSearch; childre
       saveMyOrder,
       confirmCourse,
       reopenCourse,
+      visitedIds,
+      toggleVisited,
+      replanFrom,
+      backToOriginal,
     }),
     [
       state,
       patch,
       courses,
+      activePlan,
       search,
       openSheet,
       closeSheet,
@@ -270,6 +323,10 @@ export function AppProvider({ search, children }: { search: PlaceSearch; childre
       saveMyOrder,
       confirmCourse,
       reopenCourse,
+      visitedIds,
+      toggleVisited,
+      replanFrom,
+      backToOriginal,
     ],
   )
 

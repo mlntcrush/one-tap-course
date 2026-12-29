@@ -19,7 +19,8 @@ export const INITIAL_INPUT: CourseInput = {
   entries: [],
 }
 
-function placeIdOf(ref: PlaceRef | { kind: 'same-as-origin' }): string | null {
+/** 카카오 장소 ID. 기본 출발지는 앱에 적어 둔 서울역의 ID다. */
+export function placeIdOf(ref: PlaceRef | { kind: 'same-as-origin' }): string | null {
   if (ref.kind === 'kakao') return ref.placeId
   return ref.kind === 'default-origin' ? SEOUL_STATION_PLACE_ID : null
 }
