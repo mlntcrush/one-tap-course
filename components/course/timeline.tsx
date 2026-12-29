@@ -1,8 +1,10 @@
 'use client'
 
 import { ChevronRightIcon, FootprintsIcon, TrainFrontIcon } from 'lucide-react'
-import { LastTrainNotice, PinBadge, StopDot, stopMark, TaxiBadge } from './bits'
-import { formatDuration, LEG_LABEL, type Course, type LegMode } from '@/lib/mock-data'
+import { LastTrainNotice, PinBadge, StopDot, TaxiBadge } from './bits'
+import { clockTime, dayLabel, formatDuration, LEG_LABEL } from '@/lib/course/format'
+import type { Course } from '@/lib/course/trip'
+import type { LegMode } from '@/lib/course/types'
 import { cn } from '@/lib/utils'
 
 const DOT_CENTER = 22
@@ -14,12 +16,6 @@ function railClass(mode: LegMode | undefined) {
   return 'border-l-4 border-solid border-primary'
 }
 
-function minutesBetween(a: string, b: string) {
-  const [ah, am] = a.split(':').map(Number)
-  const [bh, bm] = b.split(':').map(Number)
-  return bh * 60 + bm - (ah * 60 + am)
-}
-
 export function Timeline({
   course,
   onLegClick,
@@ -27,23 +23,31 @@ export function Timeline({
   course: Course
   onLegClick: (legIndex: number) => void
 }) {
-  let placeNo = 0
+  const { stops } = course
+  const { legs } = course.schedule
   return (
     <ol className="flex flex-col" aria-label="시간표">
-      {course.stops.map((stop, i) => {
-        if (stop.kind === 'place') placeNo += 1
-        const mark = stopMark(stop.kind, placeNo)
-        const prevLeg = course.legs[i - 1]
-        const nextLeg = course.legs[i]
-        const next = course.stops[i + 1]
-        const stay = stop.leave ? minutesBetween(stop.arrive, stop.leave) : 0
+      {stops.map((stop, i) => {
+        const { name } = stop.place
+        const prevLeg = legs[i - 1]
+        const nextLeg = legs[i]
+        const next = stops[i + 1]
+        // 머무는 동안 자정을 넘으면 떠나는 시각에도 날짜를 붙인다
+        const arriveDay = dayLabel(stop.arriveAt)
+        const leaveDay = dayLabel(stop.leaveAt)
         return (
-          <li key={`${stop.name}-${i}`} className="flex flex-col">
+          <li key={i} className="flex flex-col">
             <div className="grid grid-cols-[3.25rem_2rem_1fr] gap-x-3">
               <div className="flex flex-col py-2 text-right tabular-nums">
-                <span className="text-base leading-6 font-bold">{stop.arrive}</span>
-                {stop.leave ? (
-                  <span className="text-sm leading-5 text-muted-foreground">{stop.leave}</span>
+                <span className="text-base leading-6 font-bold">
+                  {arriveDay ? <DayLabel text={arriveDay} /> : null}
+                  {clockTime(stop.arriveAt)}
+                </span>
+                {stop.kind === 'place' ? (
+                  <span className="text-sm leading-5 text-muted-foreground">
+                    {leaveDay !== arriveDay ? <DayLabel text={leaveDay ?? ''} /> : null}
+                    {clockTime(stop.leaveAt)}
+                  </span>
                 ) : null}
               </div>
               <div className="relative flex justify-center">
@@ -58,20 +62,20 @@ export function Timeline({
                   style={{ top: DOT_CENTER }}
                 />
                 <span className="relative z-10 pt-2">
-                  <StopDot kind={stop.kind} label={mark} />
+                  <StopDot kind={stop.kind} label={stop.mark} />
                 </span>
               </div>
               <div className="flex min-w-0 flex-col py-2">
                 <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <span className="text-base leading-6 font-bold break-keep">{stop.name}</span>
-                  {stop.pin ? <PinBadge pin={stop.pin} /> : null}
+                  <span className="text-base leading-6 font-bold break-keep wrap-anywhere">{name}</span>
+                  <PinBadge pin={stop.pin} />
                 </span>
                 <span className="text-sm leading-5 text-muted-foreground">
-                  {stop.kind === 'origin' || stop.kind === 'current'
+                  {stop.kind === 'origin'
                     ? '출발'
                     : stop.kind === 'end'
                       ? '도착'
-                      : `${formatDuration(stay)} 머무름`}
+                      : `${formatDuration(stop.leaveAt - stop.arriveAt)} 머무름`}
                 </span>
               </div>
             </div>
@@ -80,7 +84,7 @@ export function Timeline({
               <button
                 type="button"
                 onClick={() => onLegClick(i)}
-                aria-label={`${stop.name}에서 ${next.name}까지 ${LEG_LABEL[nextLeg.mode]} ${formatDuration(nextLeg.minutes)}${nextLeg.warning ? ', 막차 시간을 확인하세요' : ''}. 자세히 보기`}
+                aria-label={`${name}에서 ${next.place.name}까지 ${LEG_LABEL[nextLeg.mode]} 예상 ${formatDuration(nextLeg.minutes)}${nextLeg.checkLastTrain ? ', 막차 시간을 확인하세요' : ''}. 자세히 보기`}
                 className="group grid min-h-14 grid-cols-[3.25rem_2rem_1fr] gap-x-3 rounded-lg text-left hover:bg-muted/70 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
               >
                 <span aria-hidden="true" />
@@ -102,9 +106,9 @@ export function Timeline({
                           {LEG_LABEL[nextLeg.mode]}
                         </span>
                       )}
-                      <span className="font-semibold tabular-nums">{formatDuration(nextLeg.minutes)}</span>
+                      <span className="font-semibold tabular-nums">예상 {formatDuration(nextLeg.minutes)}</span>
                     </span>
-                    {nextLeg.warning === 'last-train' ? <LastTrainNotice /> : null}
+                    {nextLeg.checkLastTrain ? <LastTrainNotice /> : null}
                   </span>
                   <ChevronRightIcon
                     className="size-5 shrink-0 text-muted-foreground group-hover:text-foreground"
@@ -118,4 +122,8 @@ export function Timeline({
       })}
     </ol>
   )
+}
+
+function DayLabel({ text }: { text: string }) {
+  return <span className="block text-xs leading-4 font-semibold text-muted-foreground">{text}</span>
 }

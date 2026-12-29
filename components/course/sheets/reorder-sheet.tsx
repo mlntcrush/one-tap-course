@@ -69,7 +69,7 @@ export function ReorderSheet() {
           <button
             type="button"
             className={cn(btn.primary, 'flex-1')}
-            onClick={() => patch({ hasMine: true, activeCourse: 'mine', sheet: null })}
+            onClick={() => patch({ sheet: null })}
           >
             완료
           </button>

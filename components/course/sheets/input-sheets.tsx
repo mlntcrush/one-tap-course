@@ -6,6 +6,7 @@ import { useApp, useDraft, useSheet } from '../app-state'
 import { btn } from '../bits'
 import { Sheet } from '../sheet'
 import { Checkbox } from '@/components/ui/checkbox'
+import { formatDuration } from '@/lib/course/format'
 import {
   DEFAULT_STAY_MINUTES,
   MAX_STAY_MINUTES,
@@ -14,7 +15,7 @@ import {
 } from '@/lib/course/rules'
 import type { CourseInput, PinMode } from '@/lib/course/types'
 import { withRo } from '@/lib/korean'
-import { formatDuration, PASTE_MAX } from '@/lib/mock-data'
+import { PASTE_MAX } from '@/lib/mock-data'
 import type { EntrySettings } from '@/lib/places/edit-input'
 import { displayName, placeOf } from '@/lib/places/resolve'
 import { cn } from '@/lib/utils'

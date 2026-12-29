@@ -6,55 +6,63 @@ import { btn, LastTrainNotice, PinBadge, TaxiBadge } from '../bits'
 import { Sheet } from '../sheet'
 import { ChoiceOption } from './input-sheets'
 import { Checkbox } from '@/components/ui/checkbox'
+import { formatDuration, fullTime, LEG_LABEL } from '@/lib/course/format'
 import {
   COURSES,
-  formatDuration,
   getPlace,
-  LEG_LABEL,
   PLACES,
   REGIONS,
   VISITED_DEFAULT,
 } from '@/lib/mock-data'
+import { kakaoRouteUrl } from '@/lib/places/kakao-map-url'
 import { cn } from '@/lib/utils'
 
 /* B-1 */
 export function SegmentSheet() {
   const { open, sheet, close } = useSheet('segment')
-  const course = sheet ? COURSES[sheet.courseId] : undefined
+  const { courses } = useApp()
+  const course = courses.find((c) => c.kind === sheet?.kind)
   const i = sheet?.legIndex ?? 0
-  const leg = course?.legs[i]
+  const leg = course?.schedule.legs[i]
   const from = course?.stops[i]
   const to = course?.stops[i + 1]
+  if (!leg || !from || !to) return null
 
   return (
     <Sheet
       open={open}
       onClose={close}
-      title={from && to ? `${from.name} → ${to.name}` : '구간 상세'}
+      title={`${from.place.name} → ${to.place.name}`}
       footer={
-        <button type="button" className={cn(btn.outline, 'flex-1')}>
+        <a
+          href={kakaoRouteUrl(from.place, to.place, leg.mode)}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={cn(btn.outline, 'flex-1')}
+        >
           <ExternalLinkIcon className="size-5" aria-hidden="true" />
           카카오맵에서 열기
-        </button>
+        </a>
       }
     >
-      {leg && from && to ? (
-        <div className="flex flex-col gap-4">
-          <dl className="flex flex-col divide-y divide-border border-y border-border">
-            <Row label="이동 수단">
-              {leg.mode === 'taxi' ? <TaxiBadge /> : LEG_LABEL[leg.mode]}
-            </Row>
-            <Row label="예상 시간">{formatDuration(leg.minutes)}</Row>
-            <Row label="그중 도보">{leg.walkMinutes ? formatDuration(leg.walkMinutes) : '없음'}</Row>
-            <Row label="출발 시각">{from.leave ?? from.arrive}</Row>
-            <Row label="도착 시각">{to.arrive}</Row>
-          </dl>
-          {leg.warning === 'last-train' ? <LastTrainNotice /> : null}
-          <p className="text-sm leading-relaxed text-muted-foreground">
-            거리로 추정한 시간이에요. 실제 노선은 카카오맵에서 확인하세요
-          </p>
-        </div>
-      ) : null}
+      <div className="flex flex-col gap-4">
+        <dl className="flex flex-col divide-y divide-border border-y border-border">
+          <Row label="이동 수단">{leg.mode === 'taxi' ? <TaxiBadge /> : LEG_LABEL[leg.mode]}</Row>
+          <Row label="예상 시간">{formatDuration(leg.minutes)}</Row>
+          {leg.mode === 'transit' ? (
+            <Row label="그중 도보">예상 {formatDuration(leg.walkMinutes)}</Row>
+          ) : null}
+          <Row label="출발 시각">{fullTime(from.leaveAt)}</Row>
+          <Row label="도착 시각">{fullTime(to.arriveAt)}</Row>
+        </dl>
+        {leg.checkLastTrain ? <LastTrainNotice /> : null}
+        {leg.mode === 'taxi' ? (
+          <p className="text-base leading-relaxed">대중교통으로 가기 어렵다고 표시한 구간이에요</p>
+        ) : null}
+        <p className="text-sm leading-relaxed text-muted-foreground">
+          거리로 추정한 시간이에요. 실제 노선은 카카오맵에서 확인하세요
+        </p>
+      </div>
     </Sheet>
   )
 }
@@ -93,7 +101,7 @@ export function VisitedSheet() {
         <button
           type="button"
           className={cn(btn.primary, 'flex-1')}
-          onClick={() => patch({ resultMode: 'replanned', activeCourse: 'replanned', sheet: null })}
+          onClick={() => patch({ sheet: null })}
         >
           현재 위치에서 다시 짜기
         </button>
@@ -147,7 +155,7 @@ export function NoLocationSheet() {
           type="button"
           className={cn(btn.primary, 'flex-1')}
           disabled={!pick}
-          onClick={() => patch({ resultMode: 'replanned', activeCourse: 'replanned', sheet: null })}
+          onClick={() => patch({ sheet: null })}
         >
           여기서 다시 짜기
         </button>

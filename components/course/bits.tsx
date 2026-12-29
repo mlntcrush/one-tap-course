@@ -1,5 +1,7 @@
 import { CarTaxiFrontIcon, LockIcon, TriangleAlertIcon } from 'lucide-react'
-import { PIN_LABEL, type PinMode, type StopKind } from '@/lib/mock-data'
+import { PIN_LABEL } from '@/lib/course/format'
+import type { CourseStop } from '@/lib/course/trip'
+import type { PinMode } from '@/lib/course/types'
 import { cn } from '@/lib/utils'
 
 export const btn = {
@@ -44,19 +46,12 @@ export function LastTrainNotice() {
   )
 }
 
-export function stopMark(kind: StopKind, index: number) {
-  if (kind === 'origin') return '출'
-  if (kind === 'end') return '도'
-  if (kind === 'current') return '현'
-  return String(index)
-}
-
 export function StopDot({
   kind,
   label,
   size = 'md',
 }: {
-  kind: StopKind
+  kind: CourseStop['kind']
   label: string
   size?: 'sm' | 'md'
 }) {

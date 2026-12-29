@@ -1,8 +1,9 @@
 'use client'
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import { COURSES, type Course, type CourseId } from '@/lib/mock-data'
+import { planCourses, type Course, type CourseKind, type Trip } from '@/lib/course/trip'
 import type { CourseInput } from '@/lib/course/types'
+import { buildTrip, minuteOfDay } from '@/lib/places/build-trip'
 import {
   INITIAL_INPUT,
   putPlace,
@@ -23,7 +24,7 @@ export type Sheet =
   | { type: 'paste'; loading?: boolean }
   | { type: 'ai-result'; variant: 'default' | 'ambiguous' | 'empty' }
   | { type: 'ai-unavailable' }
-  | { type: 'segment'; courseId: CourseId; legIndex: number }
+  | { type: 'segment'; kind: CourseKind; legIndex: number }
   | { type: 'reorder' }
   | { type: 'visited' }
   | { type: 'no-location' }
@@ -39,10 +40,9 @@ export type AppState = {
   /** 저장된 내용을 읽었는지. 서버와 브라우저의 첫 화면은 늘 false다. */
   restored: boolean
   pasteText: string
-  resultMode: 'normal' | 'replanned'
-  courseSet: 'day' | 'night'
-  hasMine: boolean
-  activeCourse: CourseId
+  /** "코스 짜기"를 누른 순간의 장소와 출발 시각. 카카오 정보가 있어 저장하지 않는다. */
+  trip: Trip | null
+  activeCourse: CourseKind
   sheet: Sheet | null
   toast: { message: string; key: number } | null
 }
@@ -53,9 +53,7 @@ const INITIAL_STATE: AppState = {
   places: {},
   restored: false,
   pasteText: '',
-  resultMode: 'normal',
-  courseSet: 'day',
-  hasMine: false,
+  trip: null,
   activeCourse: 'fast',
   sheet: null,
   toast: null,
@@ -155,22 +153,14 @@ export function AppProvider({ search, children }: { search: PlaceSearch; childre
 
   const planCourse = useCallback(
     () =>
-      patch({
-        screen: 'result',
-        resultMode: 'normal',
-        courseSet: 'day',
-        hasMine: false,
-        activeCourse: 'fast',
-        sheet: null,
+      patch((s) => {
+        const trip = buildTrip(s.input, s.places, minuteOfDay(new Date()))
+        return trip ? { screen: 'result', trip, activeCourse: 'fast', sheet: null } : {}
       }),
     [patch],
   )
 
-  const courses = useMemo<Course[]>(() => {
-    if (state.resultMode === 'replanned') return [COURSES.replanned]
-    if (state.courseSet === 'night') return [COURSES.night]
-    return [COURSES.fast, COURSES['less-walk'], ...(state.hasMine ? [COURSES.mine] : [])]
-  }, [state.resultMode, state.courseSet, state.hasMine])
+  const courses = useMemo(() => (state.trip ? planCourses(state.trip) : []), [state.trip])
 
   const value = useMemo<AppContextValue>(
     () => ({

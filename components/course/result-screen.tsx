@@ -6,12 +6,13 @@ import { btn } from './bits'
 import { RouteMap } from './route-map'
 import { Timeline } from './timeline'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { formatDuration, type Course, type CourseId } from '@/lib/mock-data'
-import { cn } from '@/lib/utils'
+import { clockTime, dayLabel, formatDuration } from '@/lib/course/format'
+import { COURSE_LABEL, type Course, type CourseKind } from '@/lib/course/trip'
 
 export function ResultScreen() {
   const { state, patch, courses } = useApp()
-  const active = courses.find((c) => c.id === state.activeCourse) ?? courses[0]
+  const active = courses.find((c) => c.kind === state.activeCourse) ?? courses[0]
+  if (!active) return null
 
   return (
     <main className="flex flex-col gap-5 pt-2 pb-24">
@@ -28,32 +29,32 @@ export function ResultScreen() {
 
       {courses.length > 1 ? (
         <Tabs
-          value={active.id}
-          onValueChange={(v) => patch({ activeCourse: v as CourseId })}
+          value={active.kind}
+          onValueChange={(v) => patch({ activeCourse: v as CourseKind })}
           className="gap-5"
         >
           <div className="px-4">
             <TabsList className="w-full rounded-xl p-1 group-data-horizontal/tabs:h-12">
               {courses.map((c) => (
                 <TabsTrigger
-                  key={c.id}
-                  value={c.id}
+                  key={c.kind}
+                  value={c.kind}
                   className="min-h-10 rounded-lg px-2 text-base font-semibold data-active:text-primary"
                 >
-                  {c.label}
+                  {COURSE_LABEL[c.kind]}
                 </TabsTrigger>
               ))}
             </TabsList>
           </div>
           {courses.map((c) => (
-            <TabsContent key={c.id} value={c.id} className="text-base">
+            <TabsContent key={c.kind} value={c.kind} className="text-base">
               <CourseView course={c} />
             </TabsContent>
           ))}
         </Tabs>
       ) : (
         <div className="flex flex-col gap-5">
-          <h1 className="px-4 text-lg font-bold">{active.label}</h1>
+          <h1 className="px-4 text-lg font-bold">{COURSE_LABEL[active.kind]}</h1>
           <CourseView course={active} />
         </div>
       )}
@@ -62,81 +63,66 @@ export function ResultScreen() {
 }
 
 function CourseView({ course }: { course: Course }) {
-  const { state, openSheet, patch } = useApp()
-  const replanned = state.resultMode === 'replanned'
+  const { openSheet } = useApp()
+  const { stops, schedule } = course
 
   return (
     <div className="flex flex-col gap-6">
       <section aria-label="요약" className="flex flex-col gap-4 px-4">
         <p className="flex flex-wrap items-baseline gap-x-2 font-bold tracking-tight tabular-nums">
-          <span className="text-[clamp(1.875rem,9vw,2.5rem)] leading-tight">{course.start}</span>
+          <BigTime minutes={stops[0].leaveAt} />
           <span className="text-base font-semibold">출발</span>
           <span className="text-2xl text-muted-foreground" aria-hidden="true">
             {'→'}
           </span>
-          <span className="text-[clamp(1.875rem,9vw,2.5rem)] leading-tight text-primary">
-            {course.end}
-          </span>
+          <BigTime minutes={schedule.arriveAt} className="text-primary" />
           <span className="text-base font-semibold">도착</span>
         </p>
-        {course.note ? (
-          <p className="-mt-2 text-sm font-medium text-muted-foreground">{course.note}</p>
-        ) : null}
         <dl className="grid grid-cols-3 divide-x divide-border border-y border-border py-3">
-          <Stat label="예상 이동 시간" value={formatDuration(course.moveMinutes)} />
-          <Stat label="예상 도보 시간" value={formatDuration(course.walkMinutes)} />
-          <Stat label="머무는 시간" value={formatDuration(course.stayMinutes)} />
+          <Stat label="예상 이동 시간" value={formatDuration(schedule.moveMinutes)} />
+          <Stat label="예상 도보 시간" value={formatDuration(schedule.walkMinutes)} />
+          <Stat label="머무는 시간" value={formatDuration(schedule.stayMinutes)} />
         </dl>
       </section>
 
-      {course.showMap ? (
-        <section aria-label="간이 지도" className="px-4">
-          <RouteMap course={course} />
-        </section>
-      ) : null}
+      <section aria-label="간이 지도" className="px-4">
+        <RouteMap course={course} />
+      </section>
 
-      <section aria-labelledby={`tt-${course.id}`} className="flex flex-col gap-2 px-4">
-        <h2 id={`tt-${course.id}`} className="text-lg font-bold">
+      <section aria-labelledby={`tt-${course.kind}`} className="flex flex-col gap-2 px-4">
+        <h2 id={`tt-${course.kind}`} className="text-lg font-bold">
           시간표
         </h2>
         <Timeline
           course={course}
-          onLegClick={(legIndex) => openSheet({ type: 'segment', courseId: course.id, legIndex })}
+          onLegClick={(legIndex) => openSheet({ type: 'segment', kind: course.kind, legIndex })}
         />
       </section>
 
+      {/* 4단계와 5단계에서 켠다 */}
       <section aria-label="코스 메뉴" className="flex flex-col gap-2 px-4">
-        <div className="grid grid-cols-2 gap-2">
-          <button
-            type="button"
-            className={cn(btn.outline, 'px-2')}
-            disabled={replanned}
-            onClick={() => openSheet({ type: 'reorder' })}
-          >
-            <ArrowUpDownIcon className="size-5 shrink-0" aria-hidden="true" />
-            순서 바꾸기
-          </button>
-          {replanned ? (
-            <button
-              type="button"
-              className={cn(btn.outline, 'px-2')}
-              onClick={() => patch({ resultMode: 'normal', activeCourse: 'fast' })}
-            >
-              원래 코스 보기
-            </button>
-          ) : (
-            <button
-              type="button"
-              className={cn(btn.outline, 'px-2')}
-              onClick={() => openSheet({ type: 'visited' })}
-            >
-              <RotateCcwIcon className="size-5 shrink-0" aria-hidden="true" />
-              남은 곳 다시 짜기
-            </button>
-          )}
-        </div>
+        <button type="button" className={btn.outline} disabled>
+          <ArrowUpDownIcon className="size-5 shrink-0" aria-hidden="true" />
+          순서 바꾸기
+          <span className="ml-auto text-sm font-medium">준비 중</span>
+        </button>
+        <button type="button" className={btn.outline} disabled>
+          <RotateCcwIcon className="size-5 shrink-0" aria-hidden="true" />
+          남은 곳 다시 짜기
+          <span className="ml-auto text-sm font-medium">준비 중</span>
+        </button>
       </section>
     </div>
+  )
+}
+
+function BigTime({ minutes, className }: { minutes: number; className?: string }) {
+  const day = dayLabel(minutes)
+  return (
+    <span className={className}>
+      {day ? <span className="mr-1.5 text-base font-semibold">{day}</span> : null}
+      <span className="text-[clamp(1.875rem,9vw,2.5rem)] leading-tight">{clockTime(minutes)}</span>
+    </span>
   )
 }
 

@@ -4,22 +4,15 @@ import { ChevronRightIcon, ClipboardPasteIcon, SearchIcon, XIcon } from 'lucide-
 import { useApp } from './app-state'
 import { btn, PinBadge } from './bits'
 import { findFarAway } from '@/lib/course/far-away'
+import { clockTime, formatDuration, PIN_LABEL } from '@/lib/course/format'
 import { MAX_PLACES } from '@/lib/course/rules'
 import type { CourseInput, PlaceRef } from '@/lib/course/types'
-import { formatDuration, PIN_LABEL } from '@/lib/mock-data'
 import { findPlanBlocker, PLAN_BLOCKER_REASON } from '@/lib/places/plan-blocker'
 import { displayName, kakaoRefs, placeOf, type PlaceStatuses } from '@/lib/places/resolve'
 import { cn } from '@/lib/utils'
 
-/**
- * 3단계에서 계산을 연결하면 지운다. 그 전에는 "코스 짜기"가 예시 코스를 보여주므로 꺼 둔다.
- */
-const PLANNING_READY: boolean = false
-
 function departureLabel(departure: CourseInput['departure']) {
-  if (departure.mode === 'now') return '지금'
-  const twoDigits = (n: number) => String(n).padStart(2, '0')
-  return `${twoDigits(Math.floor(departure.minuteOfDay / 60))}:${twoDigits(departure.minuteOfDay % 60)}`
+  return departure.mode === 'now' ? '지금' : clockTime(departure.minuteOfDay)
 }
 
 /** 멀리 있는 곳의 장소 ID. 확인하는 동안에는 표시가 바뀌지 않게 기다리고, 확인된 곳끼리만 비교한다. */
@@ -41,11 +34,6 @@ export function InputScreen() {
   const hasUnavailable = kakaoRefs(input).some((ref) => places[ref.placeId]?.status === 'unavailable')
 
   const blocker = findPlanBlocker(input, places)
-  const disabledReason = blocker
-    ? PLAN_BLOCKER_REASON[blocker]
-    : PLANNING_READY
-      ? null
-      : '코스 짜기는 준비 중이에요'
 
   const openEndSearch = (kind: 'origin' | 'destination', ref: CourseInput['destination']) =>
     openSheet({
@@ -206,13 +194,13 @@ export function InputScreen() {
 
       <div className="fixed inset-x-0 bottom-0 z-30 mx-auto w-full max-w-[480px] border-t border-border bg-background/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur">
         <p id="plan-reason" role="status" className="pb-2 text-center text-sm text-muted-foreground empty:hidden">
-          {disabledReason}
+          {blocker ? PLAN_BLOCKER_REASON[blocker] : null}
         </p>
         <button
           type="button"
           aria-describedby="plan-reason"
           className={cn(btn.primary, 'min-h-14 w-full text-lg font-bold')}
-          disabled={blocker !== null || !PLANNING_READY}
+          disabled={blocker !== null}
           onClick={() => {
             planCourse()
             window.scrollTo({ top: 0 })
