@@ -1,11 +1,11 @@
 'use client'
 
-import { useEffect } from 'react'
 import { CheckIcon, MinusIcon, PlusIcon } from 'lucide-react'
 import { useApp, useDraft, useSheet } from '../app-state'
 import { btn } from '../bits'
 import { Sheet } from '../sheet'
 import { Checkbox } from '@/components/ui/checkbox'
+import { isValidText, MAX_TEXT_LENGTH } from '@/lib/ai/schema'
 import { formatDuration } from '@/lib/course/format'
 import {
   DEFAULT_STAY_MINUTES,
@@ -15,7 +15,6 @@ import {
 } from '@/lib/course/rules'
 import type { CourseInput, PinMode } from '@/lib/course/types'
 import { withRo } from '@/lib/korean'
-import { PASTE_MAX } from '@/lib/mock-data'
 import type { EntrySettings } from '@/lib/places/edit-input'
 import { displayName, placeOf } from '@/lib/places/resolve'
 import { cn } from '@/lib/utils'
@@ -162,12 +161,14 @@ export function ChoiceOption({
   checked,
   label,
   onChange,
+  disabled = false,
   className,
 }: {
   name: string
   checked: boolean
   label: React.ReactNode
   onChange: () => void
+  disabled?: boolean
   className?: string
 }) {
   return (
@@ -175,10 +176,11 @@ export function ChoiceOption({
       className={cn(
         'relative flex min-h-12 cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-3 text-base font-semibold has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/50',
         checked ? 'border-2 border-primary bg-primary-soft text-primary' : 'border-input text-foreground hover:bg-muted',
+        disabled && 'cursor-not-allowed opacity-50 hover:bg-transparent',
         className,
       )}
     >
-      <input type="radio" name={name} checked={checked} onChange={onChange} className="sr-only" />
+      <input type="radio" name={name} checked={checked} disabled={disabled} onChange={onChange} className="sr-only" />
       {checked ? <CheckIcon className="size-4 shrink-0" aria-hidden="true" /> : null}
       {label}
     </label>
@@ -278,28 +280,24 @@ export function DepartureSheet() {
 
 /* A-4 */
 export function PasteSheet() {
-  const { open, sheet, close } = useSheet('paste')
-  const { state, patch, openSheet } = useApp()
-  const loading = open && !!sheet?.loading
+  const { open } = useSheet('paste')
+  const { state, patch, ai } = useApp()
+  const loading = open && ai.status === 'loading'
   const text = state.pasteText
-
-  useEffect(() => {
-    if (!loading) return
-    const t = window.setTimeout(() => openSheet({ type: 'ai-result', variant: 'default' }), 1500)
-    return () => window.clearTimeout(t)
-  }, [loading, openSheet])
+  const tooLong = text.length > MAX_TEXT_LENGTH
+  const count = (n: number) => n.toLocaleString('ko-KR')
 
   return (
     <Sheet
       open={open}
-      onClose={close}
-      title="글 붙여 넣기"
+      onClose={ai.cancel}
+      title="글 붙여 넣어 장소 넣기"
       footer={
         <button
           type="button"
           className={cn(btn.primary, 'flex-1')}
-          disabled={loading || text.trim().length === 0}
-          onClick={() => openSheet({ type: 'paste', loading: true })}
+          disabled={loading || !isValidText(text)}
+          onClick={() => void ai.start()}
         >
           {loading ? '장소를 찾고 있어요' : '장소 찾기'}
         </button>
@@ -315,20 +313,26 @@ export function PasteSheet() {
         <textarea
           id="paste-text"
           aria-describedby="paste-notice paste-count"
+          aria-invalid={tooLong}
           value={text}
-          maxLength={PASTE_MAX}
           disabled={loading}
           onChange={(e) => patch({ pasteText: e.target.value })}
           rows={7}
           placeholder="예: 경복궁 보고 익선동에서 밥 먹고, 마지막은 남산타워!"
-          className="min-h-40 w-full resize-none rounded-xl border border-input bg-background px-3 py-3 text-base leading-relaxed outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30 disabled:bg-muted disabled:text-muted-foreground"
+          className="min-h-40 w-full resize-none rounded-xl border border-input bg-background px-3 py-3 text-base leading-relaxed outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30 disabled:bg-muted disabled:text-muted-foreground aria-invalid:border-destructive"
         />
         <div className="flex items-center justify-between gap-2">
-          <p aria-live="polite" className="text-sm font-medium text-primary">
-            {loading ? '장소를 찾고 있어요' : ''}
+          <p aria-live="polite" className="text-sm font-medium text-destructive">
+            {tooLong ? `${count(text.length - MAX_TEXT_LENGTH)}자 줄여 주세요` : ''}
           </p>
-          <p id="paste-count" className="text-sm text-muted-foreground tabular-nums">
-            {text.length.toLocaleString('ko-KR')} / {PASTE_MAX.toLocaleString('ko-KR')}
+          <p
+            id="paste-count"
+            className={cn(
+              'text-sm tabular-nums',
+              tooLong ? 'font-bold text-destructive' : 'text-muted-foreground',
+            )}
+          >
+            {count(text.length)} / {count(MAX_TEXT_LENGTH)}
           </p>
         </div>
       </div>

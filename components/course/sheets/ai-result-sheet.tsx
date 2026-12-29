@@ -1,33 +1,43 @@
 'use client'
 
-import { useApp, useDraft, useSheet } from '../app-state'
+import { useState } from 'react'
+import { useApp, useSheet } from '../app-state'
 import { btn, PinBadge } from '../bits'
 import { Sheet } from '../sheet'
 import { ChoiceOption } from './input-sheets'
 import { Checkbox } from '@/components/ui/checkbox'
-import {
-  AI_AMBIGUOUS,
-  AI_CANDIDATES,
-  AI_UNMATCHED,
-  getPlace,
-  placeLabel,
-} from '@/lib/mock-data'
+import { rowNotes, selectionOf, takenForRow, type AiRow, type RowNote } from '@/lib/ai/candidates'
 import { formatDuration } from '@/lib/course/format'
-import { MAX_PLACES } from '@/lib/course/rules'
+import { DEFAULT_STAY_MINUTES } from '@/lib/course/rules'
 import { cn } from '@/lib/utils'
 
+/* A-5 */
 export function AiResultSheet() {
-  const { open, sheet, close } = useSheet('ai-result')
-  const { state, openSheet } = useApp()
-  const variant = sheet?.variant ?? 'default'
-  const [checked, setChecked] = useDraft<string[]>(open, () => AI_CANDIDATES.map((c) => c.placeId))
-  const [ambiguousPick, setAmbiguousPick] = useDraft<string | null>(open, () => null)
+  const { open } = useSheet('ai-result')
+  const { state, openSheet, ai } = useApp()
+  const { rows, unmatched } = ai.match
 
-  if (variant === 'empty') {
+  if (ai.status === 'search-unavailable') {
     return (
       <Sheet
         open={open}
-        onClose={close}
+        onClose={ai.cancel}
+        title="지금은 장소를 찾을 수 없어요"
+        description="AI가 찾은 이름은 그대로 있어요"
+        footer={
+          <button type="button" className={cn(btn.primary, 'flex-1')} onClick={() => void ai.retryMatch()}>
+            다시 시도
+          </button>
+        }
+      />
+    )
+  }
+
+  if (ai.status === 'ready' && rows.length === 0) {
+    return (
+      <Sheet
+        open={open}
+        onClose={ai.cancel}
         title="글에서 넣을 수 있는 장소를 찾지 못했어요"
         footer={
           <>
@@ -47,36 +57,31 @@ export function AiResultSheet() {
             </button>
           </>
         }
-      />
+      >
+        <Unmatched names={unmatched} />
+      </Sheet>
     )
   }
 
-  const ambiguous = variant === 'ambiguous'
-  const selectedCount = checked.length + (ambiguous && ambiguousPick ? 1 : 0)
-  const remaining = Math.max(0, MAX_PLACES - state.input.entries.length)
-  const over = selectedCount > remaining
-  const disabled = selectedCount === 0 || over || (ambiguous && !ambiguousPick)
-
-  const toggle = (id: string, on: boolean) =>
-    setChecked((list) => (on ? [...list, id] : list.filter((x) => x !== id)))
+  const notes = rowNotes(rows, state.input, ai.entryPlaces)
+  const { selected, remaining, canAdd } = selectionOf(rows, state.input)
 
   return (
     <Sheet
       open={open}
-      onClose={close}
-      title="찾은 장소를 확인해 주세요"
+      onClose={ai.cancel}
+      title="AI가 찾은 장소"
       description="고른 장소만 목록에 넣어요"
       footer={
         <>
-          <button type="button" className={cn(btn.outline, 'flex-1')} onClick={close}>
+          <button type="button" className={cn(btn.outline, 'flex-1')} onClick={ai.cancel}>
             취소
           </button>
           <button
             type="button"
             className={cn(btn.primary, 'flex-1')}
-            disabled={disabled}
-            // 예시 장소가 목록에 섞이지 않게 넣는 연결을 끊어 두었다. 6단계에서 잇는다.
-            onClick={close}
+            disabled={!canAdd || ai.status !== 'ready'}
+            onClick={ai.add}
           >
             이대로 넣기
           </button>
@@ -84,79 +89,142 @@ export function AiResultSheet() {
       }
     >
       <div className="flex flex-col gap-5">
-        {over ? (
-          <p role="alert" className="rounded-xl bg-muted px-4 py-3 text-base font-semibold">
-            {remaining}곳만 더 넣을 수 있어요
-            <span className="block text-sm font-normal text-muted-foreground tabular-nums">
-              지금 {selectedCount}곳을 골랐어요
-            </span>
+        {selected.length > remaining ? (
+          <p role="alert" className="rounded-xl bg-muted px-4 py-3 text-base font-semibold tabular-nums">
+            {remaining}곳만 더 넣을 수 있어요 ({selected.length}곳 고름)
           </p>
-        ) : null}
-
+        ) : (
+          <p className="text-sm font-semibold text-muted-foreground tabular-nums">
+            넣을 장소 {selected.length}곳
+          </p>
+        )}
         <ul className="flex flex-col divide-y divide-border border-y border-border">
-          {AI_CANDIDATES.map((c) => {
-            const p = getPlace(c.placeId)!
-            const id = `ai-${c.placeId}`
-            const isOn = checked.includes(c.placeId)
-            return (
-              <li key={c.placeId}>
-                <label htmlFor={id} className="flex min-h-16 cursor-pointer items-center gap-3 py-2">
-                  <Checkbox
-                    id={id}
-                    checked={isOn}
-                    onCheckedChange={(v) => toggle(c.placeId, v)}
-                    className="size-6 rounded-md [&_svg]:size-4"
-                  />
-                  <span className="flex min-w-0 flex-col gap-0.5">
-                    <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                      <span className="text-base font-semibold">{placeLabel(p)}</span>
-                      <PinBadge pin={c.pin} />
-                    </span>
-                    <span className="text-sm text-muted-foreground tabular-nums">
-                      머무는 시간 {formatDuration(c.stayMinutes)}
-                      {c.stayIsDefault ? ' (기본값)' : ''}
-                    </span>
-                  </span>
-                </label>
-              </li>
-            )
-          })}
-        </ul>
-
-        {ambiguous ? (
-          <fieldset className="flex flex-col gap-2">
-            <legend className="pb-2 text-base font-semibold">{AI_AMBIGUOUS.name}, 어느 곳인가요?</legend>
-            {AI_AMBIGUOUS.options.map((id) => {
-              const p = getPlace(id)!
-              return (
-                <ChoiceOption
-                  key={id}
-                  name="ambiguous"
-                  checked={ambiguousPick === id}
-                  onChange={() => setAmbiguousPick(id)}
-                  className="justify-start py-2"
-                  label={
-                    <span className="flex flex-col text-left">
-                      <span>{placeLabel(p)}</span>
-                      <span className="text-sm font-normal text-muted-foreground">{p.address}</span>
-                    </span>
-                  }
-                />
-              )
-            })}
-          </fieldset>
-        ) : null}
-
-        <section aria-label="넣을 수 없는 장소" className="flex flex-col gap-1">
-          <h3 className="text-sm font-semibold text-muted-foreground">넣을 수 없는 장소</h3>
-          {AI_UNMATCHED.map((name) => (
-            <p key={name} className="text-base">
-              <span className="font-semibold">{name}</span>
-              <span className="text-muted-foreground">: 샘플에 없는 장소예요</span>
-            </p>
+          {rows.map((row) => (
+            <Row key={row.id} row={row} note={notes.get(row.id)} />
           ))}
-        </section>
+        </ul>
+        <Unmatched names={unmatched} />
       </div>
     </Sheet>
+  )
+}
+
+function Row({ row, note }: { row: AiRow; note?: RowNote }) {
+  const { openSheet, ai } = useApp()
+  const id = `ai-${row.id}`
+  const place = row.choice?.place
+  const taken = note?.taken ?? false
+
+  return (
+    <li className="flex flex-col gap-2 py-3">
+      <label
+        htmlFor={id}
+        className={cn('flex items-start gap-3', taken ? 'cursor-not-allowed' : 'cursor-pointer')}
+      >
+        <Checkbox
+          id={id}
+          checked={row.checked && !taken}
+          disabled={taken}
+          onCheckedChange={(checked) => ai.updateRow(row.id, { checked })}
+          className="size-6 rounded-md [&_svg]:size-4"
+        />
+        <span className={cn('flex min-w-0 flex-1 flex-col gap-0.5', taken && 'opacity-60')}>
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="text-base font-semibold break-keep wrap-anywhere">{place?.name ?? row.name}</span>
+            <PinBadge pin={row.pin} />
+            {taken ? <span className="text-sm font-medium text-muted-foreground">이미 넣음</span> : null}
+          </span>
+          {place ? <span className="text-sm text-muted-foreground">주소: {place.address}</span> : null}
+          {place && place.name !== row.name ? (
+            <span className="text-sm text-muted-foreground wrap-anywhere">글에서 읽은 이름: {row.name}</span>
+          ) : null}
+          <span className="text-sm text-muted-foreground tabular-nums">
+            머무는 시간 {formatDuration(row.stayMinutes ?? DEFAULT_STAY_MINUTES)}
+            {row.stayMinutes === null ? ' (기본값)' : ''}
+          </span>
+          {note?.far ? <span className="text-sm font-medium">멀리 있는 곳이에요</span> : null}
+        </span>
+      </label>
+
+      {row.sameNames.length > 0 && row.checked ? <SameNames row={row} /> : null}
+
+      <button
+        type="button"
+        className={cn(btn.outline, 'ml-9 min-h-11 self-start text-sm')}
+        aria-label={`${place?.name ?? row.name} 대신 다른 곳 고르기`}
+        onClick={() =>
+          openSheet({ type: 'search', target: { kind: 'ai-row', rowId: row.id }, query: row.name })
+        }
+      >
+        다른 곳 고르기
+      </button>
+    </li>
+  )
+}
+
+/** 이름이 똑같은 곳이 여럿이면 주소를 보고 고른다. PRD AI-3. */
+function SameNames({ row }: { row: AiRow }) {
+  const { state, ai } = useApp()
+  const [more, setMore] = useState<'idle' | 'loading' | 'unavailable'>('idle')
+  const taken = takenForRow(ai.match.rows, row.id, state.input)
+
+  return (
+    <fieldset className="ml-9 flex flex-col gap-2">
+      <legend className="pb-2 text-base font-semibold">어느 곳인가요?</legend>
+      {row.sameNames.map((place) => {
+        const isTaken = taken.has(place.placeId)
+        return (
+          <ChoiceOption
+            key={place.placeId}
+            name={`same-name-${row.id}`}
+            checked={row.choice?.place.placeId === place.placeId}
+            disabled={isTaken}
+            onChange={() => ai.choose(row.id, place, row.name)}
+            className="justify-start py-2 text-left"
+            label={
+              <span className="text-sm font-medium">
+                {place.address}
+                {isTaken ? ' (이미 넣음)' : ''}
+              </span>
+            }
+          />
+        )
+      })}
+      {more === 'unavailable' ? (
+        <p role="alert" className="text-sm font-semibold">
+          지금은 장소를 찾을 수 없어요
+        </p>
+      ) : null}
+      {row.nextPage !== null ? (
+        <button
+          type="button"
+          className={cn(btn.outline, 'min-h-11 text-sm')}
+          disabled={more === 'loading'}
+          onClick={async () => {
+            setMore('loading')
+            setMore((await ai.showMore(row)) ? 'idle' : 'unavailable')
+          }}
+        >
+          {more === 'loading' ? '찾고 있어요' : more === 'unavailable' ? '다시 시도' : '더 보기'}
+        </button>
+      ) : null}
+    </fieldset>
+  )
+}
+
+function Unmatched({ names }: { names: string[] }) {
+  if (names.length === 0) return null
+  return (
+    <section aria-labelledby="ai-unmatched" className="flex flex-col gap-1">
+      <h3 id="ai-unmatched" className="text-sm font-semibold text-muted-foreground tabular-nums">
+        넣지 않은 장소 {names.length}곳
+      </h3>
+      {names.map((name) => (
+        <p key={name} className="text-base wrap-anywhere">
+          <span className="font-semibold">{name}</span>{' '}
+          <span className="text-sm text-muted-foreground">카카오에서 찾지 못했어요</span>
+        </p>
+      ))}
+    </section>
   )
 }

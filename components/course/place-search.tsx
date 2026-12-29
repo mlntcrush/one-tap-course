@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { CheckIcon, SearchIcon } from 'lucide-react'
 import { useApp } from './app-state'
 import { btn } from './bits'
@@ -21,6 +21,7 @@ type SearchState = {
 /** 카카오 장소 검색 칸과 결과. "검색"을 눌렀을 때만 찾는다. PRD IN-4. */
 export function PlaceSearchPanel({
   initialQuery = '',
+  searchAtOnce = false,
   hint,
   taken = NONE_TAKEN,
   selectedId,
@@ -28,6 +29,8 @@ export function PlaceSearchPanel({
   children,
 }: {
   initialQuery?: string
+  /** 열자마자 `initialQuery`로 찾는다. 사용자가 이미 찾아 달라고 누른 경우에만 쓴다. */
+  searchAtOnce?: boolean
   /** 검색하기 전에 보여줄 안내 */
   hint?: string
   /** 이미 넣어서 고를 수 없는 장소의 ID */
@@ -62,6 +65,13 @@ export function PlaceSearchPanel({
       status: 'done',
     })
   }
+
+  const startedAtOnce = useRef(false)
+  useEffect(() => {
+    if (!searchAtOnce || startedAtOnce.current) return
+    startedAtOnce.current = true
+    void run(initialQuery, 1, [])
+  })
 
   const query = text.trim()
   const loading = found?.status === 'loading'

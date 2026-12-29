@@ -112,11 +112,14 @@ export function InputScreen() {
                 장소 검색
               </button>
             )}
-            {/* 6단계에서 켠다. 7곳을 채웠을 때 끄는 것(IN-9)도 그때 함께 넣는다. */}
-            <button type="button" className={cn(btn.outline, 'justify-start')} disabled>
-              <ClipboardPasteIcon className="size-5" aria-hidden="true" />
+            <button
+              type="button"
+              className={cn(btn.outline, 'justify-start')}
+              disabled={full}
+              onClick={() => openSheet({ type: 'paste' })}
+            >
+              <ClipboardPasteIcon className={cn('size-5', !full && 'text-primary')} aria-hidden="true" />
               글 붙여 넣어 AI로 넣기
-              <span className="ml-auto text-sm font-medium">준비 중</span>
             </button>
           </div>
 

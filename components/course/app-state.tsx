@@ -1,6 +1,7 @@
 'use client'
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { useAiPlaces, type AiPlaces } from './use-ai-places'
 import { clockTime } from '@/lib/course/format'
 import { replanCourse, replanTrip } from '@/lib/course/replan'
 import { courseOf, planCourses, type Course, type CourseKind, type Trip } from '@/lib/course/trip'
@@ -22,12 +23,15 @@ import { clearConfirmed, loadConfirmed, saveConfirmed } from '@/lib/storage/conf
 import { loadDraft, saveDraft } from '@/lib/storage/draft'
 import { courseKey, loadVisited, saveVisited } from '@/lib/storage/visited'
 
+/** 검색에서 고른 장소를 쓸 곳. `ai-row`는 AI 결과의 한 줄을 바꾼다. */
+export type SearchTarget = PickTarget | { kind: 'ai-row'; rowId: number }
+
 export type Sheet =
-  | { type: 'search'; target: PickTarget; query?: string }
+  | { type: 'search'; target: SearchTarget; query?: string }
   | { type: 'place-settings'; placeId: string }
   | { type: 'departure' }
-  | { type: 'paste'; loading?: boolean }
-  | { type: 'ai-result'; variant: 'default' | 'ambiguous' | 'empty' }
+  | { type: 'paste' }
+  | { type: 'ai-result' }
   | { type: 'ai-unavailable' }
   | { type: 'segment'; kind: CourseKind; legIndex: number }
   | { type: 'reorder'; kind: CourseKind }
@@ -104,6 +108,7 @@ type AppContextValue = {
   toggleVisited: (placeId: string, on: boolean) => void
   replanFrom: (here: LatLng) => void
   backToOriginal: () => void
+  ai: AiPlaces
 }
 
 const AppContext = createContext<AppContextValue | null>(null)
@@ -281,6 +286,8 @@ export function AppProvider({ search, children }: { search: PlaceSearch; childre
   )
   const activePlan = planned.find((course) => course.kind === activeCourse) ?? planned[0] ?? null
 
+  const ai = useAiPlaces(state, patch, search, showToast)
+
   const value = useMemo<AppContextValue>(
     () => ({
       state,
@@ -304,6 +311,7 @@ export function AppProvider({ search, children }: { search: PlaceSearch; childre
       toggleVisited,
       replanFrom,
       backToOriginal,
+      ai,
     }),
     [
       state,
@@ -327,6 +335,7 @@ export function AppProvider({ search, children }: { search: PlaceSearch; childre
       toggleVisited,
       replanFrom,
       backToOriginal,
+      ai,
     ],
   )
 
