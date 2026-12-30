@@ -1,4 +1,5 @@
 import { StopDot } from './bits'
+import { legLine } from '@/lib/course/leg-line'
 import { layoutPins, PIN_AREA, placeLabels } from '@/lib/course/map-layout'
 import type { Course } from '@/lib/course/trip'
 import { cn } from '@/lib/utils'
@@ -26,9 +27,10 @@ export function RouteMap({ course }: { course: Course }) {
       <div
         role="img"
         aria-label={`간이 지도: ${order} 순서로 이동해요`}
-        className="relative aspect-[4/3] w-full overflow-hidden rounded-2xl border border-border bg-muted/60"
+        className="relative aspect-[4/3] w-full overflow-hidden rounded-3xl bg-brown-soft"
       >
-        <div className="absolute inset-x-[11%] inset-y-[12%]">
+        {/* 여백을 바꾸면 map-layout.ts의 PIN_AREA와 UNIT_PX도 바꾼다 */}
+        <div className="absolute inset-x-[11%] inset-y-[max(12%,34px)]">
           <svg
             className="absolute inset-0 size-full overflow-visible"
             viewBox="0 0 100 100"
@@ -45,10 +47,7 @@ export function RouteMap({ course }: { course: Course }) {
                   y1={a.y}
                   x2={b.x}
                   y2={b.y}
-                  stroke={leg.mode === 'taxi' ? 'var(--caution)' : 'var(--primary)'}
-                  strokeWidth={4}
-                  strokeLinecap="round"
-                  strokeDasharray={leg.mode === 'walk' ? '1 7' : undefined}
+                  {...legLine(leg.mode)}
                   vectorEffect="non-scaling-stroke"
                 />
               )
@@ -68,7 +67,7 @@ export function RouteMap({ course }: { course: Course }) {
                 {label ? (
                   <span
                     className={cn(
-                      'absolute max-w-28 truncate rounded bg-background/90 px-1 text-xs font-semibold text-foreground',
+                      'absolute max-w-28 truncate rounded bg-card/90 px-1 text-xs leading-4 font-semibold text-foreground',
                       label.side === 'below' ? 'top-full mt-0.5' : 'bottom-full mb-0.5',
                       label.align === 'right' && 'right-0',
                       label.align === 'left' && 'left-0',
@@ -83,7 +82,7 @@ export function RouteMap({ course }: { course: Course }) {
           })}
         </div>
       </div>
-      <figcaption className="text-xs text-muted-foreground">
+      <figcaption className="text-sm break-keep text-muted-foreground">
         위치를 단순하게 나타낸 그림이에요. 실제 거리와 다를 수 있어요.
       </figcaption>
     </figure>

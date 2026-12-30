@@ -28,50 +28,100 @@
   --color-background: var(--background);
   --color-caution: var(--caution);
   --color-caution-soft: var(--caution-soft);
+  --color-primary-strong: var(--primary-strong);
   --color-primary-soft: var(--primary-soft);
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
+  --color-brown: var(--brown);
+  --color-brown-soft: var(--brown-soft);
+  --color-muted-strong: var(--muted-strong);
+  --color-control: var(--control);
+  --color-overlay: var(--overlay);
+
+  /* 글자 크기와 모서리는 docs/design.md 3절과 4절의 표를 따른다. Tailwind의 기본값과 다르다. */
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1.5;
+  --text-sm: 0.8125rem;
+  --text-sm--line-height: 1.5;
+  --text-base: 0.9375rem;
+  --text-base--line-height: 1.5;
+  --text-lg: 1.0625rem;
+  --text-lg--line-height: 1.5;
+  --text-xl: 1.25rem;
+  --text-xl--line-height: 1.45;
+  --text-2xl: 1.5rem;
+  --text-2xl--line-height: 1.375;
+
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-xl: 14px;
+  --radius-2xl: 16px;
+  --radius-3xl: 20px;
+  --radius-4xl: 28px;
+
+  --shadow-raised: 0 1px 2px rgb(0 0 0 / 9%);
 }
 
-/* Palette: white, ink, gray, deep green (only accent), orange (taxi / last train only). */
+/* 색을 쓰는 규칙은 docs/design.md 2절에 있다. 그린은 누르는 것과 가는 길, 브라운은 메모, 주황은 택시와 막차에만 쓴다. */
 :root {
   color-scheme: light;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.2 0.01 160);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.2 0.01 160);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.2 0.01 160);
-  --primary: oklch(0.42 0.1 158);
-  --primary-foreground: oklch(1 0 0);
-  --primary-soft: oklch(0.96 0.02 158);
-  --secondary: oklch(0.965 0.003 160);
-  --secondary-foreground: oklch(0.2 0.01 160);
-  --muted: oklch(0.965 0.003 160);
-  --muted-foreground: oklch(0.48 0.01 160);
-  --accent: oklch(0.965 0.003 160);
-  --accent-foreground: oklch(0.2 0.01 160);
-  --destructive: oklch(0.55 0.2 27);
-  --caution: oklch(0.56 0.16 48);
-  --caution-soft: oklch(0.96 0.03 60);
-  --border: oklch(0.91 0.005 160);
-  --input: oklch(0.86 0.005 160);
-  --ring: oklch(0.42 0.1 158);
-  --radius: 0.75rem;
+  --background: #fcfaf6;
+  --foreground: #291f18;
+  --card: #ffffff;
+  --card-foreground: var(--foreground);
+  --popover: var(--card);
+  --popover-foreground: var(--foreground);
+  --primary: #215e36;
+  --primary-foreground: #ffffff;
+  --primary-strong: #194a2a;
+  --primary-soft: #e3f4e6;
+  --brown: #6f4c34;
+  --brown-soft: #f2eade;
+  --muted: #f4f0e9;
+  --muted-strong: #eae4da;
+  --muted-foreground: #695b50;
+  --secondary: var(--muted-strong);
+  --secondary-foreground: var(--foreground);
+  --accent: var(--muted);
+  --accent-foreground: var(--foreground);
+  --border: #dfdad2;
+  --input: var(--control);
+  --control: #918377;
+  --caution: #b73d00;
+  --caution-soft: #ffeede;
+  --destructive: #b71824;
+  --overlay: rgb(0 0 0 / 20%);
+  --ring: var(--primary);
+}
+
+/* 누르면 살짝 줄어든다. 끌어서 옮기는 줄에는 쓰지 않는다. 놓을 자리를 재는 값이 달라진다. */
+@utility press {
+  transition:
+    scale 350ms cubic-bezier(0.2, 1, 0.35, 1),
+    background-color 100ms;
+  &:active:not(:disabled) {
+    scale: 0.96;
+    transition-duration: 200ms, 100ms;
+    transition-timing-function: cubic-bezier(0.4, 1, 0.5, 1);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    &:active:not(:disabled) {
+      scale: none;
+    }
+  }
 }
 
 @layer base {
   * {
     @apply border-border outline-ring/50;
   }
+  :focus-visible {
+    outline: 3px solid var(--ring);
+    outline-offset: 2px;
+  }
   html {
     -webkit-text-size-adjust: 100%;
   }
   body {
-    @apply bg-background text-foreground font-sans;
+    @apply bg-background text-foreground font-sans text-base;
     -webkit-tap-highlight-color: transparent;
   }
 }

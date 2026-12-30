@@ -35,7 +35,7 @@ export function SegmentSheet() {
           href={kakaoRouteUrl(from.place, to.place, leg.mode)}
           target="_blank"
           rel="noopener noreferrer"
-          className={cn(btn.outline, 'flex-1')}
+          className={cn(btn.secondary, 'flex-1')}
         >
           <ExternalLinkIcon className="size-5" aria-hidden="true" />
           카카오맵에서 열기
@@ -43,7 +43,7 @@ export function SegmentSheet() {
       }
     >
       <div className="flex flex-col gap-4">
-        <dl className="flex flex-col divide-y divide-border border-y border-border">
+        <dl className="-my-2 flex flex-col divide-y divide-border">
           <Row label="이동 수단">{leg.mode === 'taxi' ? <TaxiBadge /> : LEG_LABEL[leg.mode]}</Row>
           <Row label="예상 시간">{formatDuration(leg.minutes)}</Row>
           {leg.mode === 'transit' ? (
@@ -54,14 +54,14 @@ export function SegmentSheet() {
         </dl>
         {leg.checkLastTrain ? <LastTrainNotice /> : null}
         {leg.mode === 'taxi' ? (
-          <p className="text-base leading-relaxed">대중교통으로 가기 어렵다고 표시한 구간이에요</p>
+          <p className="break-keep">대중교통으로 가기 어렵다고 표시한 구간이에요</p>
         ) : null}
         {from.place.placeId === null ? (
-          <p className="text-base leading-relaxed">
+          <p className="break-keep">
             현재 위치는 카카오맵에 넘기지 않아요. 카카오맵에는 도착지만 열려요
           </p>
         ) : null}
-        <p className="text-sm leading-relaxed text-muted-foreground">
+        <p className="break-keep text-muted-foreground">
           거리로 추정한 시간이에요. 실제 노선은 카카오맵에서 확인하세요
         </p>
       </div>
@@ -72,8 +72,8 @@ export function SegmentSheet() {
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex min-h-12 items-center justify-between gap-4 py-2">
-      <dt className="text-sm text-muted-foreground">{label}</dt>
-      <dd className="text-base font-semibold tabular-nums">{children}</dd>
+      <dt className="shrink-0 text-muted-foreground">{label}</dt>
+      <dd className="text-lg font-semibold tabular-nums">{children}</dd>
     </div>
   )
 }
@@ -121,13 +121,13 @@ export function VisitedSheet() {
       title="다녀온 곳을 체크해 주세요"
       description={
         <span className="inline-flex items-center gap-1.5">
-          <LocateFixedIcon className="size-4 shrink-0 text-primary" aria-hidden="true" />
+          <LocateFixedIcon className="size-4 shrink-0 text-brown" aria-hidden="true" />
           현재 위치는 이 계산에만 써요
         </span>
       }
       footer={
         <div className="flex flex-1 flex-col gap-2">
-          <p id="nothing-left" role="status" className="text-center text-sm text-muted-foreground empty:hidden">
+          <p id="nothing-left" role="status" className="text-center text-muted-foreground empty:hidden">
             {nothingLeft ? '남은 곳이 없어요' : null}
           </p>
           <button
@@ -142,7 +142,7 @@ export function VisitedSheet() {
         </div>
       }
     >
-      <ul className="flex flex-col divide-y divide-border border-y border-border">
+      <ul className="-my-2 flex flex-col divide-y divide-border">
         {visits.map(({ place, mark, pin }) => {
           const id = `visited-${place.placeId}`
           const on = isVisited(place)
@@ -154,19 +154,18 @@ export function VisitedSheet() {
                   checked={on}
                   disabled={locating}
                   onCheckedChange={(checked) => place.placeId && toggleVisited(place.placeId, checked)}
-                  className="size-6 rounded-md [&_svg]:size-4"
                 />
                 <span className="flex min-w-0 flex-wrap items-center gap-2">
                   <span
                     className={cn(
-                      'text-base font-semibold break-keep wrap-anywhere',
+                      'text-lg font-semibold break-keep wrap-anywhere',
                       on && 'text-muted-foreground line-through',
                     )}
                   >
                     {mark}. {place.name}
                   </span>
                   <PinBadge pin={pin} />
-                  {on ? <span className="text-sm text-muted-foreground">다녀왔어요</span> : null}
+                  {on ? <span className="text-muted-foreground">다녀왔어요</span> : null}
                 </span>
               </label>
             </li>
@@ -207,7 +206,7 @@ export function NoLocationSheet() {
       <div className="flex flex-col gap-5">
         <PlaceSearchPanel selectedId={pick?.placeId ?? null} onChoose={(place) => setPick(place)} />
         <fieldset className="flex flex-col gap-2">
-          <legend className="pb-2 text-sm font-semibold text-muted-foreground">코스에 넣은 장소</legend>
+          <legend className="pb-2 font-semibold text-muted-foreground">코스에 넣은 장소</legend>
           {visits.map(({ place }) => (
             <ChoiceOption
               key={place.placeId}

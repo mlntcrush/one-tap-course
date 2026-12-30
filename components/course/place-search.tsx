@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { CheckIcon, SearchIcon } from 'lucide-react'
 import { useApp } from './app-state'
-import { btn } from './bits'
+import { btn, field, notice } from './bits'
 import type { FoundPlace } from '@/lib/places/search'
 import { cn } from '@/lib/utils'
 
@@ -94,7 +94,7 @@ export function PlaceSearchPanel({
         <label className="relative block min-w-0 flex-1">
           <span className="sr-only">장소 이름</span>
           <SearchIcon
-            className="pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2 text-muted-foreground"
+            className="pointer-events-none absolute top-1/2 left-3.5 size-5 -translate-y-1/2 text-muted-foreground"
             aria-hidden="true"
           />
           <input
@@ -102,7 +102,7 @@ export function PlaceSearchPanel({
             value={text}
             onChange={(e) => setText(e.target.value)}
             placeholder="장소 이름을 입력하세요"
-            className="h-12 w-full rounded-xl border border-input bg-background pr-3 pl-10 text-base outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30"
+            className={cn(field, 'h-12 pr-3 pl-11 max-[359px]:placeholder:text-sm')}
             enterKeyHint="search"
           />
         </label>
@@ -119,14 +119,14 @@ export function PlaceSearchPanel({
 
       <div aria-live="polite" className="empty:hidden">
         {!found ? (
-          hint ? <p className="py-6 text-center text-base text-muted-foreground">{hint}</p> : null
+          hint ? <p className="py-6 text-center text-muted-foreground">{hint}</p> : null
         ) : found.status === 'done' && places.length === 0 ? (
-          <p className="rounded-xl bg-muted px-4 py-3 text-base">
+          <p className={notice}>
             <span className="block font-semibold">찾는 장소가 없어요</span>
-            <span className="block text-sm text-muted-foreground">다른 이름으로 찾아보세요</span>
+            <span className="block text-muted-foreground">다른 이름으로 찾아보세요</span>
           </p>
         ) : hasSameName ? (
-          <p className="rounded-xl bg-muted px-4 py-3 text-sm text-foreground">
+          <p className={notice}>
             이름이 같은 곳이 있어요. 주소를 확인해 주세요
           </p>
         ) : null}
@@ -147,15 +147,15 @@ export function PlaceSearchPanel({
       ) : null}
 
       {loading ? (
-        <p role="status" className="py-3 text-center text-base text-muted-foreground">
+        <p role="status" className="py-3 text-center text-muted-foreground">
           찾고 있어요
         </p>
       ) : found?.status === 'unavailable' ? (
-        <div role="alert" className="flex flex-col gap-3 rounded-xl bg-muted p-4">
-          <p className="text-base font-semibold">지금은 장소를 찾을 수 없어요</p>
+        <div role="alert" className={cn(notice, 'flex flex-col gap-3 p-4')}>
+          <p className="font-semibold">지금은 장소를 찾을 수 없어요</p>
           <button
             type="button"
-            className={btn.outline}
+            className={btn.onNotice}
             onClick={() => void run(found.query, found.nextPage ?? 1, found.places)}
           >
             다시 시도
@@ -164,7 +164,7 @@ export function PlaceSearchPanel({
       ) : found?.nextPage ? (
         <button
           type="button"
-          className={btn.outline}
+          className={btn.secondary}
           onClick={() => void run(found.query, found.nextPage ?? 1, found.places)}
         >
           더 보기
@@ -176,7 +176,7 @@ export function PlaceSearchPanel({
 
 export function SelectedMark() {
   return (
-    <span className="inline-flex shrink-0 items-center gap-1 text-sm font-medium text-primary">
+    <span className="inline-flex shrink-0 items-center gap-1 font-semibold text-primary">
       <CheckIcon className="size-4" aria-hidden="true" />
       선택됨
     </span>
@@ -201,16 +201,16 @@ function PlaceRow({
         disabled={added}
         onClick={onChoose}
         className={cn(
-          'flex min-h-14 w-full items-center justify-between gap-3 py-2 text-left hover:bg-muted/60 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none disabled:cursor-not-allowed disabled:hover:bg-transparent',
-          added && 'opacity-50',
+          'press flex min-h-17 w-full items-center justify-between gap-3 rounded-lg py-2 text-left hover:bg-muted disabled:cursor-not-allowed disabled:hover:bg-transparent',
+          added && 'text-muted-foreground',
         )}
       >
         <span className="flex min-w-0 flex-col">
-          <span className="text-base font-semibold">{place.name}</span>
-          <span className="text-sm text-muted-foreground">주소: {place.address}</span>
+          <span className="text-lg font-semibold break-keep wrap-anywhere">{place.name}</span>
+          <span className="break-keep text-muted-foreground">주소: {place.address}</span>
         </span>
         {added ? (
-          <span className="shrink-0 text-sm font-medium text-muted-foreground">이미 넣음</span>
+          <span className="shrink-0 font-medium text-muted-foreground">이미 넣음</span>
         ) : selected ? (
           <SelectedMark />
         ) : null}

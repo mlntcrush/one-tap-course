@@ -3,7 +3,7 @@
 import { useRef, useState } from 'react'
 import { GripVerticalIcon } from 'lucide-react'
 import { useApp, useDraft, useSheet } from '../app-state'
-import { btn, PinBadge, StopDot } from '../bits'
+import { btn, notice, PinBadge, StopDot } from '../bits'
 import { Sheet } from '../sheet'
 import { formatDuration, fullTime } from '@/lib/course/format'
 import { extraTimeText, isSameOrder, movableRange, moveVisit } from '@/lib/course/reorder'
@@ -76,7 +76,7 @@ export function ReorderSheet() {
       footer={
         <>
           {changed ? (
-            <button type="button" className={cn(btn.outline, 'flex-1')} onClick={() => setOrder(startOrder)}>
+            <button type="button" className={cn(btn.secondary, 'flex-1')} onClick={() => setOrder(startOrder)}>
               처음 순서로
             </button>
           ) : null}
@@ -91,12 +91,12 @@ export function ReorderSheet() {
       }
     >
       <div className="flex flex-col gap-4">
-        <div className="flex flex-col gap-1 rounded-xl bg-muted px-4 py-3">
-          <p className="text-base font-bold tabular-nums">
+        <div className={notice}>
+          <p className="text-lg font-bold break-keep tabular-nums">
             이동 {formatDuration(course.schedule.moveMinutes)}, {fullTime(course.schedule.arriveAt)} 도착 (예상)
           </p>
           {changed ? (
-            <p className="text-sm text-muted-foreground">{extraTimeText(course, courses[0])}</p>
+            <p>{extraTimeText(course, courses[0])}</p>
           ) : null}
         </div>
 
@@ -116,7 +116,7 @@ export function ReorderSheet() {
                   {lineAt === i ? <DropLine position="top" /> : null}
                   <div
                     className={cn(
-                      'flex min-h-14 items-center gap-3 border-b border-border bg-background pl-1',
+                      'flex min-h-14 items-center gap-3 border-b border-border bg-card',
                       drag?.from === i && 'rounded-xl border-2 border-dashed border-primary bg-primary-soft',
                     )}
                   >
@@ -125,7 +125,7 @@ export function ReorderSheet() {
                       <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                         <span
                           className={cn(
-                            'text-base font-semibold break-keep wrap-anywhere',
+                            'text-lg font-semibold break-keep wrap-anywhere',
                             !movable && 'text-muted-foreground',
                           )}
                         >
@@ -133,7 +133,7 @@ export function ReorderSheet() {
                         </span>
                         <PinBadge pin={stop.pin} />
                       </span>
-                      <span className="text-sm text-muted-foreground tabular-nums">
+                      <span className="text-muted-foreground tabular-nums">
                         {fullTime(stop.arriveAt)} - {fullTime(stop.leaveAt)}
                       </span>
                     </span>
@@ -142,7 +142,7 @@ export function ReorderSheet() {
                         type="button"
                         data-base-ui-swipe-ignore=""
                         aria-label={`${stop.place.name} 옮기기. 위아래 화살표 키로 옮길 수 있어요`}
-                        className="flex size-12 shrink-0 cursor-grab touch-none items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none active:cursor-grabbing"
+                        className="flex size-12 shrink-0 cursor-grab touch-none items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground active:cursor-grabbing"
                         onPointerDown={(e) => {
                           e.currentTarget.setPointerCapture(e.pointerId)
                           setDrag({ from: i, gap: i })
@@ -188,10 +188,10 @@ export function ReorderSheet() {
 /** 출발지와 목적지. 옮길 수 없다. */
 function EndRow({ stop }: { stop: CourseStop }) {
   return (
-    <p className="flex min-h-11 items-center gap-3 border-b border-border pl-1 text-base font-semibold text-muted-foreground last:border-b-0">
+    <p className="flex min-h-11 items-center gap-3 border-b border-border text-lg font-semibold text-muted-foreground last:border-b-0">
       <StopDot kind={stop.kind} label={stop.mark} />
       <span className="min-w-0 flex-1 wrap-anywhere">{stop.place.name}</span>
-      <span className="pr-2 text-sm font-normal tabular-nums">{fullTime(stop.arriveAt)}</span>
+      <span className="text-base font-normal tabular-nums">{fullTime(stop.arriveAt)}</span>
     </p>
   )
 }

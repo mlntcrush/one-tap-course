@@ -55,6 +55,11 @@ describe('겹치거나 밖으로 나가지 않는다', () => {
 })
 
 describe('이름표', () => {
+  test('6.5절의 예시는 모두 보인다', () => {
+    const places = [SEOUL_STATION, ...exampleTrip().places]
+    expect(placeLabels(layoutPins(places), places.map((p) => p.name))).not.toContain(null)
+  })
+
   test('떨어져 있으면 모두 보인다', () => {
     const pins = [{ x: 10, y: 10 }, { x: 50, y: 40 }, { x: 95, y: 70 }]
     expect(placeLabels(pins, ['경복궁', '익선동', '서울역'])).toEqual([

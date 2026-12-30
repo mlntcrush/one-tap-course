@@ -10,15 +10,22 @@ export function Toast() {
     <div
       role="status"
       aria-live="polite"
-      className="pointer-events-none fixed inset-x-0 bottom-0 z-40 mx-auto flex w-full max-w-[480px] justify-center px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]"
+      className={cn(
+        'pointer-events-none fixed inset-x-0 bottom-[max(1.25rem,env(safe-area-inset-bottom))] z-40 mx-auto flex w-full max-w-[480px] justify-center px-5',
+        // "코스 짜기"와 그 위의 이유 글을 가리지 않는다
+        state.screen === 'input' && 'mb-26',
+      )}
     >
       {state.toast ? (
         <p
           key={state.toast.key}
-          className="w-full animate-in rounded-xl bg-foreground px-4 py-3 text-base leading-relaxed text-background shadow-lg fade-in slide-in-from-bottom-2"
+          className={cn(
+            'animate-in bg-foreground px-5 py-3 text-base font-semibold break-keep text-background fade-in slide-in-from-bottom-2',
+            lines.length > 1 ? 'rounded-3xl' : 'rounded-4xl text-center',
+          )}
         >
           {lines.map((l, i) => (
-            <span key={i} className={cn('block', i > 0 && 'text-sm opacity-80')}>
+            <span key={i} className={cn('block', i > 0 && 'text-sm font-medium')}>
               {l}
             </span>
           ))}

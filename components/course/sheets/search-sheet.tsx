@@ -1,10 +1,12 @@
 'use client'
 
 import { useApp, useSheet, type SearchTarget } from '../app-state'
+import { btn } from '../bits'
 import { PlaceSearchPanel, SelectedMark } from '../place-search'
 import { Sheet } from '../sheet'
 import { takenForRow } from '@/lib/ai/candidates'
 import { takenPlaceIds } from '@/lib/places/edit-input'
+import { cn } from '@/lib/utils'
 
 const TITLES: Record<SearchTarget['kind'], string> = {
   add: '장소 검색',
@@ -59,7 +61,11 @@ function SearchBody({ target, initialQuery }: { target: SearchTarget; initialQue
           onClick={() =>
             patch((s) => ({ input: { ...s.input, destination: { kind: 'same-as-origin' } }, sheet: null }))
           }
-          className="flex min-h-12 items-center justify-between rounded-xl border border-input px-4 text-left text-base font-semibold hover:bg-muted"
+          className={cn(
+            btn.secondary,
+            'justify-between text-left',
+            input.destination.kind === 'same-as-origin' && 'bg-primary-soft',
+          )}
         >
           출발지와 같음
           {input.destination.kind === 'same-as-origin' ? <SelectedMark /> : null}

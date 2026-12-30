@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>한 번에 코스: 리뉴얼 시안</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+:root{--background:#FCFAF6;--card:#fff;--foreground:#291F18;--muted-foreground:#695B50;--primary:#215E36;--primary-press:#194A2A;--primary-soft:#E3F4E6;--brown:#6F4C34;--brown-soft:#F2EADE;--muted:#F4F0E9;--muted-strong:#EAE4DA;--border:#DFDAD2;--control:#918377;--caution:#B73D00;--caution-soft:#FFEEDE;--destructive:#B71824}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Pretendard Variable',Pretendard,-apple-system,'Apple SD Gothic Neo','Noto Sans KR',sans-serif;background:#E6DFD3;color:var(--foreground);-webkit-font-smoothing:antialiased;font-size:15px;line-height:1.5;word-break:keep-all}
+button,input{font:inherit;color:inherit;border:0;background:none}
+button{cursor:pointer}
+ul,ol{list-style:none}
+svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+:focus-visible{outline:3px solid var(--primary);outline-offset:2px}
+/* 시안 페이지 */
+.page{max-width:1720px;margin:0 auto;padding:48px 24px 80px}
+.page>header h1{font-size:28px;line-height:37px;font-weight:700}
+.page>header p{margin-top:6px;max-width:60ch}
+.group{margin-top:48px}
+.group>h2{font-size:20px;line-height:29px;font-weight:700;margin-bottom:20px}
+.board{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(390px,100%),1fr));gap:40px 32px;align-items:start;justify-items:center}
+figure{width:100%;max-width:390px}
+figcaption{margin-bottom:12px;font-size:15px}
+figcaption b{display:block;font-size:17px;font-weight:600}
+.phone{container-type:inline-size;position:relative;width:100%;min-height:844px;background:var(--background);border-radius:36px;overflow:hidden;display:flex;flex-direction:column}
+/* 버튼 */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 16px;border-radius:14px;font-size:17px;font-weight:600;line-height:1.25;transition:transform 350ms cubic-bezier(.2,1,.35,1),background-color 100ms}
+.btn:active:not(:disabled){transform:scale(.96);transition-duration:200ms;transition-timing-function:cubic-bezier(.4,1,.5,1)}
+.primary{background:var(--primary);color:#fff}.primary:active:not(:disabled){background:var(--primary-press)}
+.secondary{background:var(--muted-strong)}.secondary:active{background:var(--border)}
+.lg{min-height:56px;border-radius:16px}
+.btn:disabled{background:var(--muted);color:var(--muted-foreground);cursor:not-allowed}
+.plain{min-height:44px;padding:0 10px 0 6px;font-size:15px;gap:4px}
+.icon-btn{width:44px;height:44px;display:flex;align-items:center;justify-content:center;border-radius:50%;color:var(--muted-foreground);flex:none}
+.stack{display:flex;flex-direction:column;gap:8px}
+.row{display:flex;gap:8px}.row>.btn{flex:1}
+@media (prefers-reduced-motion:reduce){.btn:active:not(:disabled){transform:none}}
+/* 입력 */
+main{padding:28px 20px 24px;display:flex;flex-direction:column;gap:28px;flex:1}
+h1.t{font-size:24px;line-height:33px;font-weight:700;letter-spacing:-.02em}
+h2.t{font-size:20px;line-height:29px;font-weight:700;letter-spacing:-.015em}
+h2.t span{color:var(--muted-foreground);font-weight:600;font-variant-numeric:tabular-nums}
+.trip{background:var(--card);border-radius:20px;overflow:hidden}
+.trip li+li{border-top:1px solid var(--border)}
+.trip button{display:flex;align-items:center;width:100%;min-height:56px;padding:0 12px 0 20px;text-align:left}
+.trip small{width:60px;font-size:15px;color:var(--muted-foreground)}
+.trip b{flex:1;font-size:17px;font-weight:600;font-variant-numeric:tabular-nums}
+.chev{color:var(--muted-foreground)}
+.sec{display:flex;flex-direction:column;gap:12px}
+.start{justify-content:flex-start}
+.start svg{color:var(--brown)}
+.places li{display:flex;align-items:center;min-height:68px}
+.places li+li{border-top:1px solid var(--border)}
+.places .body{flex:1;min-width:0;display:flex;align-items:center;gap:12px;text-align:left;padding:10px 0}
+.num{width:28px;height:28px;border-radius:50%;background:var(--brown-soft);color:var(--brown);font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center;flex:none}
+.name{font-size:17px;line-height:25.5px;font-weight:600;overflow-wrap:anywhere;display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px}
+.sub{color:var(--muted-foreground);font-variant-numeric:tabular-nums;display:block}
+.badge{display:inline-flex;align-items:center;gap:4px;border-radius:8px;padding:2px 7px;font-size:13px;line-height:19.5px;font-weight:600}
+.badge svg{width:13px;height:13px;stroke-width:2.4}
+.pinb{background:var(--brown-soft);color:var(--brown)}
+.taxi{background:var(--caution-soft);color:var(--caution)}
+.last{display:inline-flex;align-items:center;gap:4px;color:var(--caution);font-weight:600}
+.last svg{width:15px;height:15px}
+.empty{text-align:center;color:var(--muted-foreground);padding:36px 0}
+.cta{position:sticky;bottom:0;padding:36px 20px 20px;margin-top:-16px;background:linear-gradient(to top,var(--background) calc(100% - 36px),transparent)}
+.cta .btn{width:100%}
+/* 결과 */
+.result{padding:8px 20px 32px;gap:24px}
+.back{margin-left:-6px;align-self:flex-start}
+.tabs{display:flex;background:var(--muted);border-radius:14px;padding:4px;height:48px;margin-top:-12px}
+.tabs button{flex:1;border-radius:10px;font-size:15px;font-weight:500;color:var(--muted-foreground);white-space:nowrap}
+.tabs button[aria-selected=true]{background:var(--card);color:var(--primary);font-weight:700;box-shadow:0 1px 2px rgb(0 0 0/.09)}
+.times{display:flex;align-items:baseline;gap:clamp(4px,1.5cqw,6px);flex-wrap:wrap;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.times strong{font-size:clamp(28px,9.2cqw,36px);line-height:1.25}
+.times .to{color:var(--primary)}
+.times span{font-size:15px;font-weight:600;letter-spacing:0}
+.times i{font-style:normal;font-size:22px;color:var(--muted-foreground);margin:0 clamp(0px,1cqw,4px)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);margin-top:16px}
+.stats div+div{border-left:1px solid var(--border);padding-left:14px}
+.stats dt{font-size:13px;font-weight:500;color:var(--muted-foreground)}
+.stats dd{font-size:17px;font-weight:700;font-variant-numeric:tabular-nums}
+.map{position:relative;aspect-ratio:4/3;background:var(--brown-soft);border-radius:20px;overflow:hidden}
+.map .in{position:absolute;inset:max(12%,34px) 11%}
+.map svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.map .p{position:absolute;transform:translate(-50%,-50%)}
+.dot{display:flex;align-items:center;justify-content:center;border-radius:50%;width:28px;height:28px;font-size:14px;font-weight:700;font-variant-numeric:tabular-nums;background:var(--primary);color:#fff}
+.dot.end{background:#fff;color:var(--primary);border:3px solid var(--primary)}
+.map .dot{width:24px;height:24px;font-size:12px}
+.lab{position:absolute;white-space:nowrap;font-size:12px;line-height:16px;font-weight:600;background:rgb(255 255 255/.9);border-radius:5px;padding:0 4px}
+.lab.below{top:calc(100% + 2px)}.lab.above{bottom:calc(100% + 2px)}
+.lab.left{left:0}.lab.right{right:0}.lab.center{left:50%;transform:translateX(-50%)}
+.cap{margin-top:8px;font-size:13px;font-weight:500;color:var(--muted-foreground)}
+.tl{margin-top:4px}
+.st,.leg{display:grid;grid-template-columns:52px 32px 1fr;column-gap:12px;width:100%;text-align:left}
+.tm{text-align:right;padding:8px 0;font-variant-numeric:tabular-nums}
+.tm b{display:block;font-size:17px;line-height:25.5px;font-weight:700}
+.tm span{display:block;color:var(--muted-foreground)}
+.tm em{display:block;font-style:normal;font-size:12px;line-height:18px;font-weight:600;color:var(--muted-foreground)}
+.rail{position:relative;display:flex;justify-content:center}
+.rail .dot{position:relative;z-index:2;margin-top:7px;box-shadow:0 0 0 3px var(--background)}
+.ln{position:absolute;left:50%;width:4px;margin-left:-2px}
+.tl li{position:relative}.ln{left:80px;top:21px;bottom:-21px;z-index:1}
+.transit{background:var(--primary)}
+.walk{background:radial-gradient(circle,var(--primary) 2px,transparent 2.3px) center top/4px 9px repeat-y}
+.ln.taxiL{background:repeating-linear-gradient(var(--caution) 0 11px,transparent 11px 17px)}
+.inf{padding:8px 0;min-width:0}
+.leg{min-height:58px;align-items:stretch;border-radius:12px}
+.leg:hover{background:var(--muted)}
+.leg .w{display:flex;align-items:center;gap:8px;padding:8px 0}
+.leg .w>div{flex:1}
+.leg .m{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;font-weight:600}
+.leg .m>span:first-child:not(.badge){display:inline-flex;align-items:center;gap:5px;font-weight:500}
+.leg .m svg{width:17px;height:17px;color:var(--brown)}
+.leg .m .badge svg{color:inherit;width:14px;height:14px}
+/* 시트 */
+.dim{position:absolute;inset:0;background:rgb(0 0 0/.2);z-index:5}
+.under{position:absolute;inset:0;overflow:hidden}
+.sheet{position:absolute;z-index:6;left:10px;right:10px;bottom:10px;background:var(--card);border-radius:28px;padding:10px 20px 20px;display:flex;flex-direction:column;gap:20px;max-height:760px}
+.sheet::before{content:'';width:48px;height:4px;border-radius:2px;background:var(--muted-strong);margin:0 auto -8px}
+.sh{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.sh .icon-btn{margin:-6px -10px 0 0}
+.lbl{font-size:17px;font-weight:600;margin-bottom:8px}
+.step{display:flex;align-items:center;justify-content:space-between;background:var(--muted);border-radius:14px;padding:4px}
+.step b{font-size:20px;font-variant-numeric:tabular-nums}
+.step button{width:48px;height:48px;border-radius:10px;display:flex;align-items:center;justify-content:center}
+.ch{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.ch button{min-height:48px;border-radius:14px;background:var(--muted);font-size:17px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:5px;border:1.5px solid transparent}
+.ch button svg{width:16px;height:16px;stroke-width:2.6;display:none}
+.ch button[aria-pressed=true]{background:var(--primary-soft);border-color:var(--primary);color:var(--primary)}
+.ch button[aria-pressed=true] svg{display:block}
+.ck{display:flex;align-items:center;gap:12px;min-height:56px;cursor:pointer}
+.ck input{position:absolute;opacity:0}
+.ck i{width:24px;height:24px;border-radius:50%;border:2px solid var(--control);display:flex;align-items:center;justify-content:center;flex:none;color:#fff}
+.ck i svg{width:15px;height:15px;stroke-width:3.2;opacity:0}
+.ck input:checked+i{background:var(--primary);border-color:var(--primary)}.ck input:checked+i svg{opacity:1}
+.ck input:focus-visible+i{outline:3px solid var(--primary);outline-offset:2px}
+.ck .name{font-size:17px}
+.ck input:checked~.name .n{text-decoration:line-through;color:var(--muted-foreground)}
+.lines li+li{border-top:1px solid var(--border)}
+.field{display:flex;gap:8px}
+.field label{flex:1;min-width:0;display:flex;align-items:center;gap:8px;background:var(--muted);border-radius:14px;padding:0 14px;height:48px}
+.field label:focus-within{box-shadow:inset 0 0 0 2px var(--primary)}
+.field label svg{color:var(--muted-foreground)}
+.field input{width:100%;min-width:0;font-size:17px;outline:none}
+.hit{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:68px;width:100%;text-align:left}
+.hit.off{color:var(--muted-foreground)}
+.note{background:var(--brown-soft);border-radius:14px;padding:12px 16px}
+.note b{display:block;font-size:17px;font-weight:700;font-variant-numeric:tabular-nums}
+.ro{display:flex;align-items:center;gap:12px;min-height:60px;border-bottom:1px solid var(--border)}
+.ro:last-child{border:0}
+.ro.e{min-height:48px;color:var(--muted-foreground)}
+.ro>div{flex:1;min-width:0}
+.grip{width:44px;height:44px;display:flex;align-items:center;justify-content:center;color:var(--muted-foreground)}
+.hint{display:flex;align-items:center;gap:6px;color:var(--muted-foreground)}
+.hint svg{width:17px;height:17px;color:var(--brown)}
+@media (max-width:460px){.page{padding:28px 0 0}.page>header,.group>h2,figcaption{padding:0 20px}.phone{border-radius:0}}
+@container (max-width:340px){.stats div+div{padding-left:8px}.stats dt{font-size:12px}.stats dd{font-size:15px}}
+</style>
+</head>
+<body>
+<div class="page">
+<header><h1>한 번에 코스: 리뉴얼 시안</h1><p>design.md를 화면으로 옮긴 그림입니다. 탭, 체크박스, 순서 고정은 눌러 볼 수 있고 나머지는 모양만 있습니다. 시각과 이동시간은 실제 계산 코드로 구한 예시입니다.</p></header>
+<section class="group"><h2>화면</h2><div class="board" id="screens"></div></section>
+<section class="group"><h2>아래에서 올라오는 시트</h2><div class="board" id="sheets"></div></section>
+</div>
+<script>
+const D={"fast":{"kind":"fast","start":"13:00","end":"18:47","endDay":null,"move":"1시간 17분","walk":"36분","stay":"4시간 30분","stops":[{"kind":"origin","mark":"S","name":"서울역","pin":"none","arr":"13:00","arrDay":null,"lv":"13:00","lvDay":null,"stay":"0분"},{"kind":"place","mark":"1","name":"경복궁","pin":"none","arr":"13:19","arrDay":null,"lv":"14:19","lvDay":null,"stay":"1시간"},{"kind":"place","mark":"2","name":"북촌한옥마을","pin":"none","arr":"14:31","arrDay":null,"lv":"15:31","lvDay":null,"stay":"1시간"},{"kind":"place","mark":"3","name":"익선동","pin":"none","arr":"15:44","arrDay":null,"lv":"17:14","lvDay":null,"stay":"1시간 30분"},{"kind":"place","mark":"4","name":"남산서울타워","pin":"last","arr":"17:32","arrDay":null,"lv":"18:32","lvDay":null,"stay":"1시간"},{"kind":"end","mark":"S","name":"서울역","pin":"none","arr":"18:47","arrDay":null,"lv":"18:47","lvDay":null,"stay":"0분"}],"legs":[{"mode":"transit","min":"19분","last":false},{"mode":"walk","min":"12분","last":false},{"mode":"transit","min":"13분","last":false},{"mode":"transit","min":"18분","last":false},{"mode":"transit","min":"15분","last":false}],"pins":[{"x":32.6,"y":88.9,"label":{"side":"above","align":"center"}},{"x":44.2,"y":9.6,"label":{"side":"below","align":"center"}},{"x":55.3,"y":0,"label":{"side":"above","align":"center"}},{"x":67.4,"y":26.4,"label":{"side":"below","align":"center"}},{"x":64.8,"y":100,"label":{"side":"above","align":"center"}}]},"less":{"kind":"less-walk","start":"13:00","end":"18:52","endDay":null,"move":"1시간 22분","walk":"30분","stay":"4시간 30분","stops":[{"kind":"origin","mark":"S","name":"서울역","pin":"none","arr":"13:00","arrDay":null,"lv":"13:00","lvDay":null,"stay":"0분"},{"kind":"place","mark":"1","name":"경복궁","pin":"none","arr":"13:19","arrDay":null,"lv":"14:19","lvDay":null,"stay":"1시간"},{"kind":"place","mark":"2","name":"익선동","pin":"none","arr":"14:33","arrDay":null,"lv":"16:03","lvDay":null,"stay":"1시간 30분"},{"kind":"place","mark":"3","name":"북촌한옥마을","pin":"none","arr":"16:16","arrDay":null,"lv":"17:16","lvDay":null,"stay":"1시간"},{"kind":"place","mark":"4","name":"남산서울타워","pin":"last","arr":"17:37","arrDay":null,"lv":"18:37","lvDay":null,"stay":"1시간"},{"kind":"end","mark":"S","name":"서울역","pin":"none","arr":"18:52","arrDay":null,"lv":"18:52","lvDay":null,"stay":"0분"}],"legs":[{"mode":"transit","min":"19분","last":false},{"mode":"transit","min":"14분","last":false},{"mode":"transit","min":"13분","last":false},{"mode":"transit","min":"21분","last":false},{"mode":"transit","min":"15분","last":false}],"pins":[{"x":32.6,"y":88.9,"label":{"side":"above","align":"center"}},{"x":44.2,"y":9.6,"label":{"side":"below","align":"center"}},{"x":67.4,"y":26.4,"label":{"side":"below","align":"center"}},{"x":55.3,"y":0,"label":{"side":"above","align":"center"}},{"x":64.8,"y":100,"label":{"side":"above","align":"center"}}]},"mine":{"kind":"mine","start":"13:00","end":"18:49","endDay":null,"move":"1시간 19분","walk":"36분","stay":"4시간 30분","stops":[{"kind":"origin","mark":"S","name":"서울역","pin":"none","arr":"13:00","arrDay":null,"lv":"13:00","lvDay":null,"stay":"0분"},{"kind":"place","mark":"1","name":"북촌한옥마을","pin":"none","arr":"13:20","arrDay":null,"lv":"14:20","lvDay":null,"stay":"1시간"},{"kind":"place","mark":"2","name":"경복궁","pin":"none","arr":"14:32","arrDay":null,"lv":"15:32","lvDay":null,"stay":"1시간"},{"kind":"place","mark":"3","name":"익선동","pin":"none","arr":"15:46","arrDay":null,"lv":"17:16","lvDay":null,"stay":"1시간 30분"},{"kind":"place","mark":"4","name":"남산서울타워","pin":"last","arr":"17:34","arrDay":null,"lv":"18:34","lvDay":null,"stay":"1시간"},{"kind":"end","mark":"S","name":"서울역","pin":"none","arr":"18:49","arrDay":null,"lv":"18:49","lvDay":null,"stay":"0분"}],"legs":[{"mode":"transit","min":"20분","last":false},{"mode":"walk","min":"12분","last":false},{"mode":"transit","min":"14분","last":false},{"mode":"transit","min":"18분","last":false},{"mode":"transit","min":"15분","last":false}],"pins":[{"x":32.6,"y":88.9,"label":{"side":"above","align":"center"}},{"x":55.3,"y":0,"label":{"side":"above","align":"center"}},{"x":44.2,"y":9.6,"label":{"side":"below","align":"center"}},{"x":67.4,"y":26.4,"label":{"side":"below","align":"center"}},{"x":64.8,"y":100,"label":{"side":"above","align":"center"}}]},"night":{"kind":"fast","start":"20:00","end":"23:37","endDay":null,"move":"1시간 7분","walk":"6분","stay":"2시간 30분","stops":[{"kind":"origin","mark":"S","name":"서울역","pin":"none","arr":"20:00","arrDay":null,"lv":"20:00","lvDay":null,"stay":"0분"},{"kind":"place","mark":"1","name":"국립중앙박물관","pin":"first","arr":"20:21","arrDay":null,"lv":"21:21","lvDay":null,"stay":"1시간"},{"kind":"place","mark":"2","name":"이태원","pin":"none","arr":"21:36","arrDay":null,"lv":"23:06","lvDay":null,"stay":"1시간 30분"},{"kind":"end","mark":"E","name":"홍대입구역","pin":"none","arr":"23:37","arrDay":null,"lv":"23:37","lvDay":null,"stay":"0분"}],"legs":[{"mode":"taxi","min":"21분","last":false},{"mode":"taxi","min":"15분","last":false},{"mode":"transit","min":"31분","last":true}],"pins":[{"x":65.9,"y":15.2,"label":{"side":"below","align":"center"}},{"x":79.6,"y":90.9,"label":{"side":"above","align":"right"}},{"x":100,"y":65,"label":{"side":"below","align":"right"}},{"x":0,"y":9.1,"label":{"side":"below","align":"left"}}]}},I={"search":"<path d=\"m21 21-4.34-4.34\"/><circle cx=\"11\" cy=\"11\" r=\"8\"/>","clipboard-paste":"<path d=\"M11 14h10\"/><path d=\"M16 4h2a2 2 0 0 1 2 2v1.344\"/><path d=\"m17 18 4-4-4-4\"/><path d=\"M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 1.793-1.113\"/><rect x=\"8\" y=\"2\" width=\"8\" height=\"4\" rx=\"1\"/>","x":"<path d=\"M18 6 6 18\"/><path d=\"m6 6 12 12\"/>","chevron-right":"<path d=\"m9 18 6-6-6-6\"/>","chevron-left":"<path d=\"m15 18-6-6 6-6\"/>","lock":"<rect width=\"18\" height=\"11\" x=\"3\" y=\"11\" rx=\"2\" ry=\"2\"/><path d=\"M7 11V7a5 5 0 0 1 10 0v4\"/>","car-taxi-front":"<path d=\"M10 2h4\"/><path d=\"m21 8-2 2-1.5-3.7A2 2 0 0 0 15.646 5H8.4a2 2 0 0 0-1.903 1.257L5 10 3 8\"/><path d=\"M7 14h.01\"/><path d=\"M17 14h.01\"/><rect width=\"18\" height=\"8\" x=\"3\" y=\"10\" rx=\"2\"/><path d=\"M5 18v2\"/><path d=\"M19 18v2\"/>","triangle-alert":"<path d=\"m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3\"/><path d=\"M12 9v4\"/><path d=\"M12 17h.01\"/>","footprints":"<path d=\"M4 16v-2.38C4 11.5 2.97 10.5 3 8c.03-2.72 1.49-6 4.5-6C9.37 2 10 3.8 10 5.5c0 3.11-2 5.66-2 8.68V16a2 2 0 1 1-4 0Z\"/><path d=\"M20 20v-2.38c0-2.12 1.03-3.12 1-5.62-.03-2.72-1.49-6-4.5-6C14.63 6 14 7.8 14 9.5c0 3.11 2 5.66 2 8.68V20a2 2 0 1 0 4 0Z\"/><path d=\"M16 17h4\"/><path d=\"M4 13h4\"/>","train-front":"<path d=\"M8 3.1V7a4 4 0 0 0 8 0V3.1\"/><path d=\"m9 15-1-1\"/><path d=\"m15 15 1-1\"/><path d=\"M9 19c-2.8 0-5-2.2-5-5v-4a8 8 0 0 1 16 0v4c0 2.8-2.2 5-5 5Z\"/><path d=\"m8 19-2 3\"/><path d=\"m16 19 2 3\"/>","arrow-up-down":"<path d=\"m21 16-4 4-4-4\"/><path d=\"M17 20V4\"/><path d=\"m3 8 4-4 4 4\"/><path d=\"M7 4v16\"/>","rotate-ccw":"<path d=\"M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8\"/><path d=\"M3 3v5h5\"/>","pencil":"<path d=\"M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z\"/><path d=\"m15 5 4 4\"/>","grip-vertical":"<circle cx=\"9\" cy=\"12\" r=\"1\"/><circle cx=\"9\" cy=\"5\" r=\"1\"/><circle cx=\"9\" cy=\"19\" r=\"1\"/><circle cx=\"15\" cy=\"12\" r=\"1\"/><circle cx=\"15\" cy=\"5\" r=\"1\"/><circle cx=\"15\" cy=\"19\" r=\"1\"/>","check":"<path d=\"M20 6 9 17l-5-5\"/>","minus":"<path d=\"M5 12h14\"/>","plus":"<path d=\"M5 12h14\"/><path d=\"M12 5v14\"/>","locate-fixed":"<line x1=\"2\" x2=\"5\" y1=\"12\" y2=\"12\"/><line x1=\"19\" x2=\"22\" y1=\"12\" y2=\"12\"/><line x1=\"12\" x2=\"12\" y1=\"2\" y2=\"5\"/><line x1=\"12\" x2=\"12\" y1=\"19\" y2=\"22\"/><circle cx=\"12\" cy=\"12\" r=\"7\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/>"};
+const i=n=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
+const PIN={first:'처음 고정',last:'마지막 고정'},LEG={transit:'대중교통',walk:'도보'};
+const pinB=p=>PIN[p]?`<span class="badge pinb">${i('lock')}${PIN[p]}</span>`:'';
+const dot=s=>`<span class="dot ${s.kind==='place'?'':'end'}">${s.mark}</span>`;
+const line=m=>`<span class="ln ${m==='taxi'?'taxiL':m}"></span>`;
+const fig=(t,d,h)=>`<figure><figcaption><b>${t}</b>${d}</figcaption><div class="phone">${h}</div></figure>`;
+const PL=[['경복궁','1시간','none'],['익선동','1시간 30분','none'],['북촌한옥마을','1시간','none'],['남산서울타워','1시간','last']];
+const input=full=>`<main><h1 class="t">한 번에 코스</h1>
+<ul class="trip">${[['출발지','서울역'],['목적지','출발지와 같음'],['출발',full?'13:00':'지금']].map(([a,b])=>`<li><button><small>${a}</small><b>${b}</b><span class="chev">${i('chevron-right')}</span></button></li>`).join('')}</ul>
+<section class="sec"><h2 class="t">가고 싶은 곳 <span>(${full?4:0}/7)</span></h2><div class="stack"><button class="btn secondary start">${i('search')}장소 검색</button><button class="btn secondary start">${i('clipboard-paste')}글 붙여 넣어 AI로 넣기</button></div>
+${full?`<ol class="places">${PL.map(([n,s,p],k)=>`<li><button class="body"><span class="num">${k+1}</span><span><span class="name">${n}${pinB(p)}</span><span class="sub">머무는 시간 ${s}</span></span></button><button class="icon-btn" aria-label="${n} 삭제">${i('x')}</button></li>`).join('')}</ol>`:'<p class="empty">아직 넣은 장소가 없어요</p>'}</section></main>
+<div class="cta"><button class="btn primary lg" ${full?'':'disabled'}>코스 짜기</button></div>`;
+const map=c=>{const at=k=>c.pins[k%c.pins.length],S=c.stops.slice(0,c.pins.length);
+return `<div><div class="map" role="img" aria-label="간이 지도"><div class="in"><svg viewBox="0 0 100 100" preserveAspectRatio="none">${c.legs.map((l,k)=>{const a=at(k),b=at(k+1);return `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="var(--${l.mode==='taxi'?'caution':'primary'})" stroke-width="4" vector-effect="non-scaling-stroke" ${l.mode==='walk'?'stroke-linecap="round" stroke-dasharray="0.1 8"':l.mode==='taxi'?'stroke-dasharray="11 6"':'stroke-linecap="round"'}/>`}).join('')}</svg>
+${S.map((s,k)=>{const p=c.pins[k];return `<div class="p" style="left:${p.x}%;top:${p.y}%">${dot(s)}${p.label?`<span class="lab ${p.label.side} ${p.label.align}">${s.name}</span>`:''}</div>`}).join('')}</div></div><p class="cap">위치를 단순하게 나타낸 그림이에요. 실제 거리와 다를 수 있어요.</p></div>`};
+const tl=c=>`<section><h2 class="t">시간표</h2><ol class="tl">${c.stops.map((s,k)=>{const n=c.legs[k];return `<li>${n?line(n.mode):''}<div class="st"><div class="tm">${s.arrDay?`<em>${s.arrDay}</em>`:''}<b>${s.arr}</b>${s.kind==='place'?`<span>${s.lv}</span>`:''}</div><div class="rail">${dot(s)}</div><div class="inf"><span class="name">${s.name}${pinB(s.pin)}</span><span class="sub">${s.kind==='origin'?'출발':s.kind==='end'?'도착':s.stay+' 머무름'}</span></div></div>
+${n?`<button class="leg"><span></span><span></span><span class="w"><div><span class="m">${n.mode==='taxi'?`<span class="badge taxi">${i('car-taxi-front')}택시 권장</span>`:`<span>${i(n.mode==='walk'?'footprints':'train-front')}${LEG[n.mode]}</span>`}<span>예상 ${n.min}</span></span>${n.last?`<span class="last">${i('triangle-alert')}막차 시간을 확인하세요</span>`:''}</div><span class="chev">${i('chevron-right')}</span></span></button>`:''}</li>`}).join('')}</ol></section>`;
+const course=c=>`<section><p class="times"><strong>${c.start}</strong><span>출발</span><i>→</i><strong class="to">${c.end}</strong><span>도착</span></p><dl class="stats"><div><dt>예상 이동 시간</dt><dd>${c.move}</dd></div><div><dt>예상 도보 시간</dt><dd>${c.walk}</dd></div><div><dt>머무는 시간</dt><dd>${c.stay}</dd></div></dl></section>${map(c)}${tl(c)}`;
+const draft=`<main class="result"><button class="btn plain back">${i('chevron-left')}입력으로</button><div class="tabs" role="tablist">${[['fast','빠른 코스'],['less','덜 걷는 코스']].map(([k,t],n)=>`<button role="tab" aria-selected="${!n}" data-k="${k}">${t}</button>`).join('')}</div><div id="course" style="display:contents">${course(D.fast)}</div><div class="stack"><button class="btn secondary">${i('arrow-up-down')}순서 바꾸기</button><button class="btn primary lg">이 코스로 확정</button></div></main>`;
+const done=`<main class="result" style="padding-top:28px"><h1 class="t">확정한 코스</h1>${course(D.night)}<div class="stack"><button class="btn primary">${i('rotate-ccw')}남은 곳 다시 짜기</button><button class="btn secondary">${i('pencil')}다시 고치기</button></div></main>`;
+screens.innerHTML=fig('처음 연 화면','꺼진 버튼도 글자가 읽힙니다.',input(false))+fig('네 곳을 넣은 화면','브라운은 번호와 고정 배지 같은 메모에만 씁니다.',input(true))+fig('결과 화면','탭을 누르면 두 코스가 바뀝니다.',draft)+fig('확정한 코스, 저녁 출발','택시 구간은 긴 점선으로 구분합니다.',done);
+const sheet=(under,t,sub,body,foot)=>`<div class="under" inert>${under}</div><div class="dim"></div><div class="sheet"><div class="sh"><div><h2 class="t">${t}</h2>${sub?`<div class="sub">${sub}</div>`:''}</div><button class="icon-btn" aria-label="닫기">${i('x')}</button></div>${body}${foot}</div>`;
+const ck=(n,on,x='')=>`<label class="ck"><input type="checkbox" ${on?'checked':''}><i>${i('check')}</i><span class="name"><span class="n">${n}</span>${x}</span></label>`;
+const under=input(true),underR=`<main class="result">${course(D.fast)}</main>`;
+sheets.innerHTML=
+fig('장소 설정','고른 항목은 색, 테두리, 체크로 함께 알립니다.',sheet(under,'남산서울타워','주소: 남산서울타워의 주소',`<div><p class="lbl">머무는 시간</p><div class="step"><button aria-label="30분 줄이기">${i('minus')}</button><b>1시간</b><button aria-label="30분 늘리기">${i('plus')}</button></div><p class="sub" style="margin-top:8px">30분부터 8시간까지 30분씩 바꿀 수 있어요</p></div><div><p class="lbl">순서 고정</p><div class="ch">${['없음','처음','마지막'].map((x,k)=>`<button aria-pressed="${k===2}">${i('check')}${x}</button>`).join('')}</div></div><div><p class="lbl" style="margin:0">가는 방법</p><label class="ck"><input type="checkbox"><i>${i('check')}</i><span>대중교통으로 가기 어려운 곳</span></label></div>`,'<button class="btn primary">완료</button>'))
++fig('장소 검색','검색 칸은 테두리 없이 채웁니다.',sheet(under,'장소 검색','',`<div class="field"><label>${i('search')}<input value="경복궁" aria-label="장소 이름"></label><button class="btn primary">검색</button></div><ul class="lines">${[['경복궁',1],['경복궁역',0]].map(([n,o])=>`<li><button class="hit ${o?'off':''}" ${o?'disabled':''}><span><span class="name">${n}</span><span class="sub">주소: ${n}의 주소</span></span>${o?'<span>이미 넣음</span>':''}</button></li>`).join('')}</ul>`,'<button class="btn secondary">더 보기</button>'))
++fig('순서 바꾸기','북촌한옥마을을 맨 앞으로 옮긴 뒤입니다.',sheet(underR,'순서 바꾸기','손잡이를 끌어 순서를 바꿔 주세요',`<div class="note"><b>이동 ${D.mine.move}, ${D.mine.end} 도착 (예상)</b>빠른 코스보다 2분 더 걸려요</div><div>${D.mine.stops.map(s=>`<div class="ro ${s.kind==='place'?'':'e'}">${dot(s)}<div><span class="name">${s.name}${pinB(s.pin)}</span>${s.kind==='place'?`<span class="sub">${s.arr} - ${s.lv}</span>`:''}</div>${s.kind!=='place'?`<span class="sub">${s.arr}</span>`:s.pin==='none'?`<span class="grip">${i('grip-vertical')}</span>`:''}</div>`).join('')}</div>`,'<div class="row"><button class="btn secondary">처음 순서로</button><button class="btn primary">완료</button></div>'))
++fig('남은 곳 다시 짜기','체크박스는 둥근 모양으로 바뀝니다.',sheet(underR,'다녀온 곳을 체크해 주세요',`<span class="hint">${i('locate-fixed')}현재 위치는 이 계산에만 써요</span>`,`<ul class="lines">${D.fast.stops.filter(s=>s.kind==='place').map((s,k)=>`<li>${ck(s.mark+'. '+s.name,k<2,pinB(s.pin))}</li>`).join('')}</ul>`,'<button class="btn primary">현재 위치에서 다시 짜기</button>'));
+document.addEventListener('click',e=>{const t=e.target.closest('[role=tab]');if(t){t.parentNode.querySelectorAll('button').forEach(b=>b.setAttribute('aria-selected',b===t));course_.innerHTML=course(D[t.dataset.k])}const c=e.target.closest('.ch button');if(c)c.parentNode.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b===c))});
+const course_=document.getElementById('course');
+</script>
+</body>
+</html>

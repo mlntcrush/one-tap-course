@@ -2,7 +2,7 @@
 
 import { CheckIcon, MinusIcon, PlusIcon } from 'lucide-react'
 import { useApp, useDraft, useSheet } from '../app-state'
-import { btn } from '../bits'
+import { btn, field, notice } from '../bits'
 import { Sheet } from '../sheet'
 import { Checkbox } from '@/components/ui/checkbox'
 import { isValidText, MAX_TEXT_LENGTH } from '@/lib/ai/schema'
@@ -66,16 +66,16 @@ export function PlaceSettingsSheet() {
     >
       <div className="flex flex-col gap-6">
         <section aria-labelledby="stay-label" className="flex flex-col gap-2">
-          <h3 id="stay-label" className="text-base font-semibold">
+          <h3 id="stay-label" className="text-lg font-semibold">
             머무는 시간
           </h3>
-          <div className="flex items-center justify-between gap-3 rounded-xl border border-input p-1">
+          <div className="flex items-center justify-between gap-3 rounded-xl bg-muted p-1">
             <button
               type="button"
               aria-label="30분 줄이기"
               disabled={draft.stayMinutes <= MIN_STAY_MINUTES}
               onClick={() => setDraft((d) => ({ ...d, stayMinutes: d.stayMinutes - STAY_STEP_MINUTES }))}
-              className="flex size-12 items-center justify-center rounded-lg text-foreground hover:bg-muted disabled:text-muted-foreground disabled:opacity-50"
+              className="press flex size-12 items-center justify-center rounded-lg text-foreground hover:bg-muted-strong disabled:text-control disabled:hover:bg-transparent"
             >
               <MinusIcon className="size-5" aria-hidden="true" />
             </button>
@@ -87,16 +87,16 @@ export function PlaceSettingsSheet() {
               aria-label="30분 늘리기"
               disabled={draft.stayMinutes >= MAX_STAY_MINUTES}
               onClick={() => setDraft((d) => ({ ...d, stayMinutes: d.stayMinutes + STAY_STEP_MINUTES }))}
-              className="flex size-12 items-center justify-center rounded-lg text-foreground hover:bg-muted disabled:text-muted-foreground disabled:opacity-50"
+              className="press flex size-12 items-center justify-center rounded-lg text-foreground hover:bg-muted-strong disabled:text-control disabled:hover:bg-transparent"
             >
               <PlusIcon className="size-5" aria-hidden="true" />
             </button>
           </div>
-          <p className="text-sm text-muted-foreground">30분부터 8시간까지 30분씩 바꿀 수 있어요</p>
+          <p className="break-keep text-muted-foreground">30분부터 8시간까지 30분씩 바꿀 수 있어요</p>
         </section>
 
         <fieldset className="flex flex-col gap-2">
-          <legend className="pb-2 text-base font-semibold">순서 고정</legend>
+          <legend className="pb-2 text-lg font-semibold">순서 고정</legend>
           <div className="grid grid-cols-3 gap-2">
             {PIN_ORDER.map((pin) => (
               <ChoiceOption
@@ -104,6 +104,7 @@ export function PlaceSettingsSheet() {
                 name="pin"
                 checked={draft.pin === pin}
                 label={PIN_OPTION_LABEL[pin]}
+                className="gap-1 px-1 whitespace-nowrap"
                 onChange={() => setDraft((d) => ({ ...d, pin, confirmed: false }))}
               />
             ))}
@@ -111,11 +112,11 @@ export function PlaceSettingsSheet() {
         </fieldset>
 
         {conflict && holder ? (
-          <div role="alert" className="flex flex-col gap-3 rounded-xl bg-muted p-4">
-            <p className="text-base leading-relaxed font-semibold">
+          <div role="alert" className={cn(notice, 'flex flex-col gap-3 p-4')}>
+            <p className="text-lg font-semibold break-keep">
               {PIN_OPTION_LABEL[draft.pin]}은 한 곳만 고정할 수 있어요
             </p>
-            <p className="text-base leading-relaxed">
+            <p className="break-keep wrap-anywhere">
               {displayName(holder.ref, state.places)} 대신 {withRo(name)} 바꿀까요?
             </p>
             <div className="grid grid-cols-2 gap-2">
@@ -128,7 +129,7 @@ export function PlaceSettingsSheet() {
               </button>
               <button
                 type="button"
-                className={btn.outline}
+                className={btn.onNotice}
                 onClick={() => setDraft((d) => ({ ...d, pin: entry?.pin ?? 'none' }))}
               >
                 그대로 두기
@@ -138,7 +139,7 @@ export function PlaceSettingsSheet() {
         ) : null}
 
         <section aria-labelledby="way-label" className="flex flex-col gap-1">
-          <h3 id="way-label" className="text-base font-semibold">
+          <h3 id="way-label" className="text-lg font-semibold">
             가는 방법
           </h3>
           <label htmlFor="hard-by-transit" className="flex min-h-12 cursor-pointer items-center gap-3">
@@ -146,9 +147,8 @@ export function PlaceSettingsSheet() {
               id="hard-by-transit"
               checked={draft.hardByTransit}
               onCheckedChange={(hardByTransit) => setDraft((d) => ({ ...d, hardByTransit }))}
-              className="size-6 rounded-md [&_svg]:size-4"
             />
-            <span className="text-base">대중교통으로 가기 어려운 곳</span>
+            <span className="text-lg">대중교통으로 가기 어려운 곳</span>
           </label>
         </section>
       </div>
@@ -174,9 +174,9 @@ export function ChoiceOption({
   return (
     <label
       className={cn(
-        'relative flex min-h-12 cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-3 text-base font-semibold has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/50',
-        checked ? 'border-2 border-primary bg-primary-soft text-primary' : 'border-input text-foreground hover:bg-muted',
-        disabled && 'cursor-not-allowed opacity-50 hover:bg-transparent',
+        'relative flex min-h-12 cursor-pointer items-center justify-center gap-1.5 rounded-xl border-[1.5px] px-3 text-lg font-semibold has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring',
+        checked ? 'border-primary bg-primary-soft text-primary' : 'border-transparent bg-muted text-foreground hover:bg-muted-strong',
+        disabled && 'cursor-not-allowed text-muted-foreground hover:bg-muted',
         className,
       )}
     >
@@ -207,8 +207,7 @@ export function DepartureSheet() {
   ].sort((a, b) => a - b)
   const setTime = (h: number, m: number) => setDraft({ mode: 'set', minuteOfDay: h * 60 + m })
 
-  const selectClass =
-    'h-12 w-full rounded-xl border border-input bg-background px-3 text-base tabular-nums outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30'
+  const selectClass = cn(field, 'h-12 px-3 tabular-nums')
 
   return (
     <Sheet
@@ -244,7 +243,7 @@ export function DepartureSheet() {
         {draft.mode === 'set' ? (
           <div className="grid grid-cols-2 gap-3">
             <label className="flex flex-col gap-1.5">
-              <span className="text-sm text-muted-foreground">시</span>
+              <span className="text-muted-foreground">시</span>
               <select
                 className={selectClass}
                 value={hour}
@@ -258,7 +257,7 @@ export function DepartureSheet() {
               </select>
             </label>
             <label className="flex flex-col gap-1.5">
-              <span className="text-sm text-muted-foreground">분</span>
+              <span className="text-muted-foreground">분</span>
               <select
                 className={selectClass}
                 value={minute}
@@ -304,7 +303,7 @@ export function PasteSheet() {
       }
     >
       <div className="flex flex-col gap-2">
-        <p id="paste-notice" className="rounded-xl bg-muted px-4 py-3 text-sm leading-relaxed text-foreground">
+        <p id="paste-notice" className={cn(notice, 'break-keep')}>
           이름, 연락처, 집 주소는 빼고 장소 이야기만 붙여 넣어 주세요. 내용은 구글 AI로 전송돼요
         </p>
         <label htmlFor="paste-text" className="sr-only">
@@ -319,16 +318,16 @@ export function PasteSheet() {
           onChange={(e) => patch({ pasteText: e.target.value })}
           rows={7}
           placeholder="예: 경복궁 보고 익선동에서 밥 먹고, 마지막은 남산타워!"
-          className="min-h-40 w-full resize-none rounded-xl border border-input bg-background px-3 py-3 text-base leading-relaxed outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30 disabled:bg-muted disabled:text-muted-foreground aria-invalid:border-destructive"
+          className={cn(field, 'min-h-40 resize-none px-4 py-3')}
         />
         <div className="flex items-center justify-between gap-2">
-          <p aria-live="polite" className="text-sm font-medium text-destructive">
+          <p aria-live="polite" className="font-semibold text-destructive">
             {tooLong ? `${count(text.length - MAX_TEXT_LENGTH)}자 줄여 주세요` : ''}
           </p>
           <p
             id="paste-count"
             className={cn(
-              'text-sm tabular-nums',
+              'tabular-nums',
               tooLong ? 'font-bold text-destructive' : 'text-muted-foreground',
             )}
           >
@@ -352,7 +351,7 @@ export function AiUnavailableSheet() {
       description="장소를 직접 검색해 주세요"
       footer={
         <>
-          <button type="button" className={cn(btn.outline, 'flex-1')} onClick={close}>
+          <button type="button" className={cn(btn.secondary, 'flex-1')} onClick={close}>
             닫기
           </button>
           <button

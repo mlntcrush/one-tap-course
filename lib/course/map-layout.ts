@@ -1,7 +1,7 @@
 import type { LatLng } from './types'
 
-/** 핀의 가운데가 놓일 수 있는 자리. 가로를 100으로 본 크기다. */
-export const PIN_AREA = { width: 100, height: 73 }
+/** 핀의 가운데가 놓일 수 있는 자리. 가로를 100으로 본 크기이고, 390px 휴대폰의 약 273x194px에 맞췄다. */
+export const PIN_AREA = { width: 100, height: 71 }
 
 /** 핀끼리 이보다 가까우면 서로 밀어내 번호가 보이게 한다. */
 export const MIN_PIN_GAP = 10
@@ -67,10 +67,11 @@ const clamp = (value: number, max: number) => Math.min(Math.max(value, 0), max)
 
 export type LabelSpot = { side: 'above' | 'below'; align: 'left' | 'center' | 'right' }
 
-// 390px 휴대폰에서 핀 자리의 가로는 약 280px이다. 아래 크기는 그 픽셀을 100으로 나눈 단위로 바꾼 값이다.
-const UNIT_PX = 2.8
+// 390px 휴대폰에서 핀 자리의 가로는 약 273px이다. 아래 크기는 그 픽셀을 100으로 나눈 단위로 바꾼 값이다.
+const UNIT_PX = 2.73
 const PIN_RADIUS = 12 / UNIT_PX
-const LABEL_HEIGHT = 17 / UNIT_PX
+// 글의 높이 16px과 핀 사이 2px
+const LABEL_HEIGHT = 18 / UNIT_PX
 const LABEL_MAX_WIDTH = 112 / UNIT_PX
 
 type Box = { left: number; right: number; top: number; bottom: number }
