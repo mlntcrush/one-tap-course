@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import { ChevronRightIcon, ClipboardPasteIcon, SearchIcon, XIcon } from 'lucide-react'
 import { useApp } from './app-state'
 import { bigButton, btn, notice, PinBadge } from './bits'
@@ -193,6 +194,10 @@ export function InputScreen() {
             </ol>
           )}
         </section>
+
+        <Link href="/guestbook" className={cn(btn.plain, 'self-center')}>
+          방명록
+        </Link>
       </main>
 
       <div className="fixed inset-x-0 bottom-0 z-30 mx-auto w-full max-w-[480px] bg-background px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-9 before:bg-linear-to-t before:from-background before:to-transparent">
