@@ -46,3 +46,18 @@ test('막힌 답(후보 없음)과 끊긴 연결도 null이다', async () => {
   expect(await extractWithGemini('글', '열쇠', blocked)).toBeNull()
   expect(await extractWithGemini('글', '열쇠', offline)).toBeNull()
 })
+
+test.each([
+  [[503, 200], 2, true],
+  [[503, 503, 200], 2, false],
+  [[429, 200], 1, false],
+])('구글이 붐비면 한 번만 더 부른다: %j', async (statuses, calls, found) => {
+  let count = 0
+  const fetchFn = (async () =>
+    Response.json(
+      { candidates: [{ content: { parts: [{ text: ONE }] } }] },
+      { status: statuses[count++] },
+    )) as unknown as typeof fetch
+  expect((await extractWithGemini('글', '열쇠', fetchFn, 0)) !== null).toBe(found)
+  expect(count).toBe(calls)
+})
