@@ -1,4 +1,3 @@
-import { takeTurn } from '@/lib/ai/call-limit'
 import { extractWithGemini } from '@/lib/ai/gemini'
 import { handleExtract } from '@/lib/ai/handle-extract'
 
@@ -6,19 +5,6 @@ import { handleExtract } from '@/lib/ai/handle-extract'
 export const maxDuration = 25
 
 export async function POST(request: Request) {
-  const {
-    GEMINI_API_KEY: apiKey,
-    UPSTASH_REDIS_REST_URL: url,
-    UPSTASH_REDIS_REST_TOKEN: token,
-  } = process.env
-  const ready = apiKey && url && token
-  return handleExtract(
-    request,
-    ready
-      ? {
-          takeTurn: (ip) => takeTurn(ip, { url, token }),
-          extract: (text) => extractWithGemini(text, apiKey),
-        }
-      : null,
-  )
+  const apiKey = process.env.GEMINI_API_KEY
+  return handleExtract(request, apiKey ? (text) => extractWithGemini(text, apiKey) : null)
 }
