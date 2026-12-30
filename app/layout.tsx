@@ -6,7 +6,6 @@ export const metadata: Metadata = {
   title: '한 번에 코스',
   description:
     '갈 곳을 넣고 버튼을 한 번 누르면 가장 빠른 방문 순서와 구간별 이동 방법을 보여줘요.',
-  generator: 'v0.app',
   icons: {
     icon: [
       { url: '/icon-light-32x32.png', media: '(prefers-color-scheme: light)' },
